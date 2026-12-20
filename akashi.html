@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>明石海峡 大型船予定</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+    background: #f5f6f8;
+    color: #1a1d23;
+    min-height: 100vh;
+  }
+
+  /* ===== ヘッダー ===== */
+  .header {
+    background: #1e3a5f;
+    color: #fff;
+    padding: 14px 16px 12px;
+  }
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .header h1 { font-size: 17px; font-weight: 700; }
+  .header-link {
+    color: #93c5fd;
+    font-size: 13px;
+    text-decoration: none;
+  }
+  .header-meta {
+    font-size: 11px;
+    color: rgba(255,255,255,0.6);
+    line-height: 1.5;
+  }
+  .header-meta span { color: rgba(255,255,255,0.9); }
+
+  /* ===== フィルター ===== */
+  .filters {
+    padding: 10px 16px;
+    background: #fff;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  .filter-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .filter-row:last-child { margin-bottom: 0; }
+  .filter-label {
+    font-size: 11px;
+    color: #6b7280;
+    font-weight: 600;
+    width: 100%;
+    margin-bottom: 2px;
+  }
+  .chip {
+    padding: 7px 14px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: #4b5563;
+    background: #f3f4f6;
+    border: 1.5px solid #e5e7eb;
+    border-radius: 20px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: all 0.15s;
+  }
+  .chip.active {
+    background: #1e3a5f;
+    color: #fff;
+    border-color: #1e3a5f;
+  }
+
+  /* ===== コンテンツ ===== */
+  .content {
+    padding: 10px 16px 24px;
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  /* ===== 日付見出し ===== */
+  .date-heading {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1e3a5f;
+    padding: 12px 0 6px;
+  }
+  .date-heading:first-child { padding-top: 4px; }
+
+  /* ===== 船カード ===== */
+  .ship-card {
+    background: #fff;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 6px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    border-left: 4px solid #2563eb;
+  }
+  .ship-card.giant {
+    background: #fffbeb;
+    border-left-color: #f59e0b;
+  }
+  .ship-card.outbound {
+    border-left-color: #16a34a;
+  }
+  .ship-card.giant.outbound {
+    border-left-color: #f59e0b;
+  }
+
+  .ship-row1 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .ship-time {
+    font-size: 20px;
+    font-weight: 700;
+    color: #1e3a5f;
+    min-width: 50px;
+  }
+  .ship-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1a1d23;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ship-tags {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .tag {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+  .tag-in {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+  .tag-out {
+    background: #dcfce7;
+    color: #166534;
+  }
+  .tag-giant {
+    background: #fef3c7;
+    color: #92400e;
+  }
+  .tag-escort {
+    background: #fce7f3;
+    color: #9d174d;
+  }
+  .tag-pilot {
+    background: #e0e7ff;
+    color: #3730a3;
+  }
+
+  .ship-row2 {
+    font-size: 12px;
+    color: #6b7280;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .ship-detail {
+    white-space: nowrap;
+  }
+  .ship-route {
+    color: #4b5563;
+    font-weight: 500;
+  }
+
+  /* ===== 件数 ===== */
+  .count-bar {
+    font-size: 12px;
+    color: #9ca3af;
+    padding: 6px 0;
+    text-align: right;
+  }
+
+  /* ===== 空 ===== */
+  .empty {
+    text-align: center;
+    padding: 40px 16px;
+    color: #9ca3af;
+    font-size: 14px;
+  }
+
+  /* ===== ローディング ===== */
+  .loading {
+    text-align: center;
+    padding: 40px 16px;
+    color: #9ca3af;
+    font-size: 14px;
+  }
+
+  /* ===== 更新ボタン ===== */
+  .refresh-btn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 48px;
+    height: 48px;
+    background: #1e3a5f;
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    font-size: 20px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .refresh-btn:active { opacity: 0.7; }
+  .refresh-btn.spinning svg {
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ===== エラー ===== */
+  .error-bar {
+    background: #fef2f2;
+    color: #ef4444;
+    padding: 10px 16px;
+    font-size: 13px;
+    text-align: center;
+    display: none;
+  }
+  .error-bar.show { display: block; }
+
+  /* ===== 出典 ===== */
+  .source-note {
+    text-align: center;
+    padding: 12px 16px;
+    font-size: 11px;
+    color: #9ca3af;
+    line-height: 1.6;
+  }
+  .source-note a {
+    color: #6b7280;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <h1>明石海峡 大型船予定</h1>
+    <a href="index.html" class="header-link">総合ページ</a>
+  </div>
+  <div class="header-meta">
+    海保更新: <span id="updateTime">---</span><br>
+    対象期間: <span id="period">---</span>
+  </div>
+</div>
+
+<div class="error-bar" id="errorBar"></div>
+
+<div class="filters">
+  <div class="filter-row">
+    <div class="filter-label">港</div>
+    <button class="chip active" onclick="setPort('全部')">全部</button>
+    <button class="chip" onclick="setPort('姫路')">姫路</button>
+    <button class="chip" onclick="setPort('東播磨')">東播磨</button>
+    <button class="chip" onclick="setPort('高砂')">高砂</button>
+    <button class="chip" onclick="setPort('水島')">水島</button>
+  </div>
+  <div class="filter-row">
+    <div class="filter-label">方向</div>
+    <button class="chip active" onclick="setDir('全部')">全部</button>
+    <button class="chip" onclick="setDir('入港')">入港（西航）</button>
+    <button class="chip" onclick="setDir('出港')">出港（東航）</button>
+  </div>
+</div>
+
+<div class="content">
+  <div class="count-bar" id="countBar"></div>
+  <div id="shipList"><div class="loading">読み込み中...</div></div>
+</div>
+
+<div class="source-note">
+  出典：<a href="https://www6.kaiho.mlit.go.jp/osakawan/schedule/AKASHI/schedule_3.html" target="_blank" rel="noopener">大阪湾海上交通センター 明石海峡航路 入航予定船</a><br>
+  30分ごとに自動取得
+</div>
+
+<button class="refresh-btn" id="refreshBtn" onclick="loadData()">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/>
+    <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+  </svg>
+</button>
+
+<script>
+// ★★★ ここにデプロイしたGASのURLを貼る ★★★
+var GAS_URL = 'https://script.google.com/macros/s/AKfycbzqLvQH0vN6gKvDM7FfTtU3OmXtRaZTJ594TCIu6P0r_M9NSsvS9mQVuucoF7z_Go53/exec';
+
+var allShips = [];
+var currentPort = '全部';
+var currentDir = '全部';
+
+function setPort(port) {
+  currentPort = port;
+  updateFilterUI();
+  renderShips();
+}
+
+function setDir(dir) {
+  currentDir = dir;
+  updateFilterUI();
+  renderShips();
+}
+
+function updateFilterUI() {
+  // 港チップ
+  var portChips = document.querySelectorAll('.filter-row:first-child .chip');
+  portChips.forEach(function(c) {
+    c.classList.toggle('active', c.textContent === currentPort);
+  });
+  // 方向チップ
+  var dirChips = document.querySelectorAll('.filter-row:last-child .chip');
+  dirChips.forEach(function(c) {
+    var label = c.textContent;
+    var val = label === '全部' ? '全部' : label.indexOf('入港') >= 0 ? '入港' : '出港';
+    c.classList.toggle('active', val === currentDir);
+  });
+}
+
+function loadData() {
+  var btn = document.getElementById('refreshBtn');
+  btn.classList.add('spinning');
+
+  fetch(GAS_URL)
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      btn.classList.remove('spinning');
+      document.getElementById('errorBar').classList.remove('show');
+
+      document.getElementById('updateTime').textContent = data.updateTime || '---';
+      document.getElementById('period').textContent = data.period || '---';
+      allShips = data.ships || [];
+      renderShips();
+    })
+    .catch(function(err) {
+      btn.classList.remove('spinning');
+      var errBar = document.getElementById('errorBar');
+      errBar.textContent = 'データの取得に失敗しました。再度お試しください。';
+      errBar.classList.add('show');
+      console.error(err);
+    });
+}
+
+function escHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderShips() {
+  var list = document.getElementById('shipList');
+  var countBar = document.getElementById('countBar');
+
+  // フィルター
+  var filtered = allShips.filter(function(s) {
+    if (currentPort !== '全部' && s.targetPort !== currentPort) return false;
+    if (currentDir !== '全部' && s.direction !== currentDir) return false;
+    return true;
+  });
+
+  countBar.textContent = filtered.length + '件';
+
+  if (filtered.length === 0) {
+    list.innerHTML = '<div class="empty">該当する船はありません</div>';
+    return;
+  }
+
+  // 日付ごとにグループ化
+  var groups = {};
+  var groupOrder = [];
+  filtered.forEach(function(s) {
+    // 日時は "12/21 15:00" のような形式
+    var parts = s.datetime.split(' ');
+    var dateKey = parts[0] || '';
+    if (!groups[dateKey]) {
+      groups[dateKey] = [];
+      groupOrder.push(dateKey);
+    }
+    groups[dateKey].push(s);
+  });
+
+  var html = '';
+  groupOrder.forEach(function(dateKey) {
+    // 日付見出し
+    var heading = dateKey;
+    // MM/DD → M月D日 に変換
+    var dp = dateKey.split('/');
+    if (dp.length === 2) {
+      heading = parseInt(dp[0]) + '月' + parseInt(dp[1]) + '日';
+    }
+    html += '<div class="date-heading">📅 ' + escHtml(heading) + '</div>';
+
+    groups[dateKey].forEach(function(s) {
+      var isGiant = (s.category && s.category.indexOf('巨') >= 0);
+      var hasEscort = (s.escort && s.escort.indexOf('E') >= 0);
+      var hasPilot = (s.pilot && (s.pilot.indexOf('P') >= 0 || s.pilot.indexOf('C') >= 0 || s.pilot.indexOf('Ｐ') >= 0 || s.pilot.indexOf('Ｃ') >= 0));
+      var isOut = (s.direction === '出港');
+
+      var cardClass = 'ship-card';
+      if (isGiant) cardClass += ' giant';
+      if (isOut) cardClass += ' outbound';
+
+      // 時刻
+      var timeParts = s.datetime.split(' ');
+      var time = timeParts[1] || '';
+
+      html += '<div class="' + cardClass + '">';
+
+      // 1行目：時刻、船名、タグ
+      html += '<div class="ship-row1">';
+      html += '<span class="ship-time">' + escHtml(time) + '</span>';
+      html += '<span class="ship-name">' + escHtml(s.name) + '</span>';
+      html += '<span class="ship-tags">';
+      if (isOut) {
+        html += '<span class="tag tag-out">出港</span>';
+      } else {
+        html += '<span class="tag tag-in">入港</span>';
+      }
+      if (isGiant) html += '<span class="tag tag-giant">巨</span>';
+      if (hasEscort) html += '<span class="tag tag-escort">警戒船</span>';
+      if (hasPilot) html += '<span class="tag tag-pilot">' + escHtml(s.pilot) + '</span>';
+      html += '</span>';
+      html += '</div>';
+
+      // 2行目：詳細
+      html += '<div class="ship-row2">';
+      html += '<span class="ship-detail">' + escHtml(s.type) + '</span>';
+      if (s.length) html += '<span class="ship-detail">' + escHtml(s.length) + 'm</span>';
+      if (s.tonnage) html += '<span class="ship-detail">' + escHtml(s.tonnage) + 'GT</span>';
+      html += '<span class="ship-route">' + escHtml(s.origin) + ' → ' + escHtml(s.destination) + '</span>';
+      html += '</div>';
+
+      html += '</div>';
+    });
+  });
+
+  list.innerHTML = html;
+}
+
+// 初回読み込み
+loadData();
+
+// 10分ごと自動更新
+setInterval(loadData, 10 * 60 * 1000);
+</script>
+
+</body>
+</html>
