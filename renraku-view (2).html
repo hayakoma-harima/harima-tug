@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>甲板部連絡帳 記録一覧</title>
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+    background: #f5f6f8;
+    color: #1a1d23;
+    min-height: 100vh;
+  }
+
+  /* ===== ヘッダー ===== */
+  .header {
+    background: #1e3a5f;
+    color: #fff;
+    padding: 14px 20px 0;
+  }
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .header h1 { font-size: 17px; font-weight: 700; }
+  .header-link {
+    color: #93c5fd;
+    font-size: 13px;
+    text-decoration: none;
+  }
+
+  /* ===== トップタブ（一覧・日付・名簿） ===== */
+  .top-tabs {
+    display: flex;
+    gap: 0;
+  }
+  .top-tab {
+    flex: 1;
+    padding: 10px 0;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    color: rgba(255,255,255,0.6);
+    background: none;
+    border: none;
+    border-bottom: 3px solid transparent;
+    cursor: pointer;
+    text-align: center;
+    -webkit-tap-highlight-color: transparent;
+    transition: all 0.15s;
+  }
+  .top-tab.active {
+    color: #fff;
+    font-weight: 700;
+    border-bottom-color: #fff;
+  }
+
+  /* ===== コンテンツ ===== */
+  .content {
+    padding: 12px 16px;
+    max-width: 600px;
+    margin: 0 auto;
+  }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ===== 船タブ（サブタブ） ===== */
+  .tabs-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin-bottom: 12px;
+  }
+  .tabs {
+    display: flex;
+    gap: 0;
+    background: #fff;
+    border-radius: 10px;
+    padding: 3px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    min-width: max-content;
+  }
+  .tab {
+    flex: 0 0 auto;
+    padding: 10px 14px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: #4b5563;
+    background: none;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+    transition: all 0.15s;
+  }
+  .tab.active {
+    background: #1e3a5f;
+    color: #fff;
+    font-weight: 700;
+  }
+
+  /* ===== 点検アラート ===== */
+  .alert {
+    background: #fef3c7;
+    border: 1px solid #f59e0b;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 13px;
+    margin-bottom: 12px;
+    color: #92400e;
+    line-height: 1.6;
+    display: none;
+  }
+  .alert.show { display: block; }
+
+  /* ===== 記録カード ===== */
+  .record {
+    background: #fff;
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 8px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    border-left: 4px solid #2563eb;
+  }
+  .record-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .record-date { font-size: 12px; color: #6b7280; }
+  .record-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: #2563eb;
+    background: #dbeafe;
+    padding: 2px 8px;
+    border-radius: 12px;
+  }
+  .record-ship {
+    font-size: 13px;
+    color: #1e3a5f;
+    font-weight: 600;
+    margin-top: 6px;
+  }
+  .record-content {
+    font-size: 14px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .record-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+  }
+  .record-del {
+    padding: 4px 12px;
+    background: #fff;
+    color: #ef4444;
+    border: 1.5px solid #fca5a5;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-left: auto;
+  }
+  .record-del:active { background: #fef2f2; }
+
+  .empty {
+    text-align: center;
+    padding: 40px 16px;
+    color: #9ca3af;
+    font-size: 14px;
+  }
+
+  .load-more {
+    text-align: center;
+    padding: 16px;
+  }
+  .load-more button {
+    padding: 10px 24px;
+    background: #fff;
+    border: 2px solid #e5e7eb;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: #6b7280;
+    cursor: pointer;
+  }
+
+  /* ===== セクション共通 ===== */
+  .section {
+    background: #fff;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .section-title {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+
+  /* ===== Excel出力 ===== */
+  .export-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .export-select {
+    flex: 1;
+    min-width: 100px;
+    padding: 10px;
+    border: 2px solid #e5e7eb;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    background: #f9fafb;
+    color: #1a1d23;
+  }
+  .export-btn {
+    width: 100%;
+    padding: 12px;
+    background: #16a34a;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .export-btn:disabled { opacity: 0.5; }
+  .export-msg {
+    font-size: 12px;
+    color: #6b7280;
+    margin-top: 8px;
+    display: none;
+  }
+
+  /* ===== 日付タブ ===== */
+  .date-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .date-input {
+    flex: 1;
+    padding: 12px;
+    border: 2px solid #e5e7eb;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 16px;
+    background: #fff;
+    color: #1a1d23;
+    -webkit-appearance: none;
+  }
+  .date-input:focus { outline: none; border-color: #1e3a5f; }
+  .date-search-btn {
+    padding: 12px 18px;
+    background: #1e3a5f;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .date-search-btn:active { opacity: 0.8; }
+
+  /* ===== 名簿 ===== */
+  .add-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .add-input {
+    flex: 1;
+    padding: 12px;
+    border: 2px solid #e5e7eb;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 16px;
+    background: #fff;
+    color: #1a1d23;
+    -webkit-appearance: none;
+  }
+  .add-input:focus { outline: none; border-color: #1e3a5f; }
+  .add-btn {
+    padding: 12px 18px;
+    background: #16a34a;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .add-btn:active { opacity: 0.8; }
+
+  .crew-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid #f3f4f6;
+  }
+  .crew-item:last-child { border-bottom: none; }
+  .crew-name { font-size: 15px; font-weight: 500; }
+  .crew-count {
+    font-size: 13px;
+    color: #9ca3af;
+    margin-bottom: 8px;
+  }
+  .del-btn {
+    padding: 5px 14px;
+    background: #fff;
+    color: #ef4444;
+    border: 1.5px solid #fca5a5;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .del-btn:active { background: #fef2f2; }
+
+  .msg {
+    text-align: center;
+    padding: 8px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    display: none;
+  }
+  .msg.success { display: block; background: #dcfce7; color: #16a34a; }
+  .msg.error { display: block; background: #fef2f2; color: #ef4444; }
+
+  /* ===== ユーティリティ ===== */
+  .refresh-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    font-size: 11px;
+    color: #9ca3af;
+  }
+  .refresh-dot {
+    width: 6px; height: 6px;
+    background: #16a34a;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 4px;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+  .spinner {
+    display: inline-block;
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .last-update {
+    text-align: center;
+    font-size: 11px;
+    color: #9ca3af;
+    padding: 8px;
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== ヘッダー ===== -->
+<div class="header">
+  <a href="./" style="color:#93c5fd;font-size:13px;text-decoration:none;">‹ 総合ページへ</a>
+  <div class="header-top" style="margin-top:4px;">
+    <h1>甲板部連絡帳</h1>
+    <a href="renraku.html" id="inputLink" class="header-link">記入する ›</a>
+  </div>
+  <div class="top-tabs">
+    <button class="top-tab active" onclick="switchPage('list')">一覧</button>
+    <button class="top-tab" onclick="switchPage('date')">日付</button>
+    <button class="top-tab" onclick="switchPage('crew')">名簿</button>
+  </div>
+</div>
+
+<div class="content">
+
+  <!-- ==================== 一覧タブ ==================== -->
+  <div class="page active" id="page-list">
+    <div class="refresh-bar">
+      <span><span class="refresh-dot"></span>30秒ごとに自動更新</span>
+      <span id="updateTime"></span>
+    </div>
+
+    <div class="tabs-wrap">
+      <div class="tabs" id="shipTabs"></div>
+    </div>
+
+    <div class="alert" id="tenkenAlert"></div>
+    <div id="recordList"></div>
+    <div class="load-more" id="loadMore" style="display:none;">
+      <button onclick="loadMoreList()">もっと見る</button>
+    </div>
+
+    <!-- Excel出力 -->
+    <div class="section" style="margin-top:16px;">
+      <div class="section-title">Excel出力</div>
+      <div class="export-row">
+        <select class="export-select" id="exportMonth"></select>
+        <select class="export-select" id="exportShip">
+          <option value="全船">全船</option>
+        </select>
+      </div>
+      <button class="export-btn" id="exportBtn" onclick="doExport()">Excelダウンロード</button>
+      <div class="export-msg" id="exportMsg"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 日付タブ ==================== -->
+  <div class="page" id="page-date">
+    <div style="margin-bottom:4px;font-size:13px;color:#6b7280;font-weight:500;">日付を選んで記録を検索</div>
+    <div class="date-input-row">
+      <input type="date" class="date-input" id="dateInput">
+      <button class="date-search-btn" onclick="searchByDate()">検索</button>
+    </div>
+
+    <div class="tabs-wrap">
+      <div class="tabs" id="dateShipTabs"></div>
+    </div>
+
+    <div id="dateRecordList">
+      <div class="empty">日付を選んで検索してください</div>
+    </div>
+  </div>
+
+  <!-- ==================== 名簿タブ ==================== -->
+  <div class="page" id="page-crew">
+    <div class="section">
+      <div class="section-title">乗組員を追加</div>
+      <div class="add-row">
+        <input type="text" class="add-input" id="newCrewName" placeholder="名前を入力">
+        <button class="add-btn" onclick="addCrew()">追加</button>
+      </div>
+      <div id="crewMsg" class="msg"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">乗組員一覧</div>
+      <div class="crew-count" id="crewCount"></div>
+      <div id="crewListWrap">
+        <div class="empty">読み込み中...</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="config.js"></script>
+<script>
+  // ===== 共通 =====
+  var currentPage = 'list';
+  var appUrl = '';
+
+  function rGet(p) { return apiGet(p, RENRAKU_API); }
+  function rPost(b) { return apiPost(b, RENRAKU_API); }
+
+  function switchPage(page) {
+    currentPage = page;
+    // タブ切り替え
+    document.querySelectorAll('.top-tab').forEach(function(t, i) {
+      var pages = ['list', 'date', 'crew'];
+      t.classList.toggle('active', pages[i] === page);
+    });
+    // ページ切り替え
+    document.querySelectorAll('.page').forEach(function(p) {
+      p.classList.toggle('active', p.id === 'page-' + page);
+    });
+    // 名簿タブ開いたらリスト読み込み
+    if (page === 'crew') loadCrewList();
+  }
+
+  function escHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function escAttr(s) {
+    return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+  }
+
+  // ===== 船名配列 =====
+  var SHIPS = ['全船','早絆丸','早富士丸','早春丸','早徳丸','早鷹丸','早龍丸'];
+
+  // ============================================================
+  //  一覧タブ
+  // ============================================================
+  var listShip = '全船';
+  var listLimit = 30;
+  var listRecords = [];
+  var refreshTimer = null;
+
+  function initList() {
+    // 船タブ
+    var tabsEl = document.getElementById('shipTabs');
+    SHIPS.forEach(function(name) {
+      var btn = document.createElement('button');
+      btn.className = 'tab' + (name === '全船' ? ' active' : '');
+      btn.textContent = name;
+      btn.onclick = function() {
+        listShip = name;
+        listLimit = 30;
+        tabsEl.querySelectorAll('.tab').forEach(function(t) { t.classList.remove('active'); });
+        btn.classList.add('active');
+        loadListData();
+      };
+      tabsEl.appendChild(btn);
+    });
+
+    // Excel出力の船名セレクト
+    var exportShip = document.getElementById('exportShip');
+    SHIPS.slice(1).forEach(function(name) {
+      var opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      exportShip.appendChild(opt);
+    });
+
+    loadListData();
+    loadMonths();
+    refreshTimer = setInterval(function() {
+      if (currentPage === 'list') loadListData();
+    }, 30000);
+  }
+
+  function loadListData() {
+    rGet({ action: 'records', ship: listShip, limit: 0 })
+      .then(function(res) {
+        var records = res.records;
+        listRecords = records;
+        renderListRecords();
+        document.getElementById('updateTime').textContent =
+          new Date().toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+      })
+      .catch(function() {});
+
+    // 点検予定
+    rGet({ action: 'tenken', ship: listShip })
+      .then(function(res) {
+        var items = res.items;
+        var alertEl = document.getElementById('tenkenAlert');
+        if (items && items.length > 0) {
+          if (listShip === '全船') {
+            var commonItems = {};
+            items.forEach(function(it) {
+              if (!commonItems[it.item]) commonItems[it.item] = 0;
+              commonItems[it.item]++;
+            });
+            var common = [];
+            for (var item in commonItems) {
+              if (commonItems[item] >= 6) common.push(item);
+            }
+            if (common.length > 0) {
+              alertEl.innerHTML = '<strong>今月の点検予定（全船共通）</strong>：' + common.join('、');
+            } else {
+              alertEl.innerHTML = '<strong>今月の点検予定あり</strong>';
+            }
+          } else {
+            var itemNames = items.map(function(it) { return it.item; });
+            alertEl.innerHTML = '<strong>今月の点検予定</strong>：' + itemNames.join('、');
+          }
+          alertEl.classList.add('show');
+        } else {
+          alertEl.classList.remove('show');
+        }
+      })
+      .catch(function() {});
+  }
+
+  function renderListRecords() {
+    var list = document.getElementById('recordList');
+    var loadMoreEl = document.getElementById('loadMore');
+    if (!listRecords || listRecords.length === 0) {
+      list.innerHTML = '<div class="empty">記録はまだありません</div>';
+      loadMoreEl.style.display = 'none';
+      return;
+    }
+    var showing = listRecords.slice(0, listLimit);
+    var html = '';
+    showing.forEach(function(r) {
+      html += '<div class="record">';
+      html += '<div class="record-top">';
+      html += '<span class="record-date">' + escHtml(r.timestamp) + '</span>';
+      html += '<span class="record-name">' + escHtml(r.name) + '</span>';
+      html += '</div>';
+      html += '<div class="record-content">' + escHtml(r.content) + '</div>';
+      html += '<div class="record-bottom">';
+      if (listShip === '全船') {
+        html += '<span class="record-ship" style="margin-top:0;">' + escHtml(r.ship) + '</span>';
+      } else {
+        html += '<span></span>';
+      }
+      html += '<button class="record-del" onclick="delRecord(' + r.rowIndex + ')">削除</button>';
+      html += '</div>';
+      html += '</div>';
+    });
+    list.innerHTML = html;
+    loadMoreEl.style.display = (listRecords.length > listLimit) ? 'block' : 'none';
+  }
+
+  function loadMoreList() {
+    listLimit += 30;
+    renderListRecords();
+  }
+
+  // Excel出力
+  function loadMonths() {
+    rGet({ action: 'months' })
+      .then(function(res) {
+        var months = res.months;
+        var sel = document.getElementById('exportMonth');
+        sel.innerHTML = '';
+        var now = new Date();
+        var currentKey = now.getFullYear() + '/' + ('0' + (now.getMonth()+1)).slice(-2);
+        if (months && months.length > 0) {
+          months.forEach(function(m) {
+            var opt = document.createElement('option');
+            opt.value = m;
+            var parts = m.split('/');
+            opt.textContent = parts[0] + '年' + parseInt(parts[1]) + '月';
+            sel.appendChild(opt);
+          });
+        } else {
+          var opt = document.createElement('option');
+          opt.value = currentKey;
+          opt.textContent = now.getFullYear() + '年' + (now.getMonth()+1) + '月';
+          sel.appendChild(opt);
+        }
+        var allOpt = document.createElement('option');
+        allOpt.value = '全期間';
+        allOpt.textContent = '全期間';
+        sel.appendChild(allOpt);
+      })
+      .catch(function() {});
+  }
+
+  function doExport() {
+    var btn = document.getElementById('exportBtn');
+    var msgEl = document.getElementById('exportMsg');
+    var month = document.getElementById('exportMonth').value;
+    var ship = document.getElementById('exportShip').value;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>作成中...';
+    msgEl.style.display = 'none';
+    rPost({ action: 'export', month: month, ship: ship })
+      .then(function(result) {
+        btn.disabled = false;
+        btn.textContent = 'Excelダウンロード';
+        // ファイルができるまで時間がかかるので、リンクを出して押してもらう
+        msgEl.innerHTML = result.count + '件のデータを出力しました。<br><a href="' + result.url + '" style="display:inline-block;margin-top:8px;padding:10px 16px;background:#16a34a;color:#fff;border-radius:8px;font-weight:700;text-decoration:none;">⬇ ここを押してダウンロード</a>';
+        msgEl.style.color = '#16a34a';
+        msgEl.style.display = 'block';
+      })
+      .catch(function(err) {
+        btn.disabled = false;
+        btn.textContent = 'Excelダウンロード';
+        msgEl.textContent = (err && err.message === 'データがありません') ? 'データがありません' : 'エラーが発生しました';
+        msgEl.style.color = '#ef4444';
+        msgEl.style.display = 'block';
+      });
+  }
+
+  // ============================================================
+  //  日付タブ
+  // ============================================================
+  var dateShip = '全船';
+  var dateRecords = [];
+
+  function initDate() {
+    // 今日をデフォルト
+    var now = new Date();
+    var y = now.getFullYear();
+    var m = ('0' + (now.getMonth()+1)).slice(-2);
+    var d = ('0' + now.getDate()).slice(-2);
+    document.getElementById('dateInput').value = y + '-' + m + '-' + d;
+
+    // 船タブ
+    var tabsEl = document.getElementById('dateShipTabs');
+    SHIPS.forEach(function(name) {
+      var btn = document.createElement('button');
+      btn.className = 'tab' + (name === '全船' ? ' active' : '');
+      btn.textContent = name;
+      btn.onclick = function() {
+        dateShip = name;
+        tabsEl.querySelectorAll('.tab').forEach(function(t) { t.classList.remove('active'); });
+        btn.classList.add('active');
+        renderDateRecords();
+      };
+      tabsEl.appendChild(btn);
+    });
+  }
+
+  function searchByDate() {
+    var dateVal = document.getElementById('dateInput').value;
+    if (!dateVal) return;
+    var listEl = document.getElementById('dateRecordList');
+    listEl.innerHTML = '<div class="empty">検索中...</div>';
+    rGet({ action: 'byDate', date: dateVal })
+      .then(function(res) {
+        dateRecords = res.records || [];
+        renderDateRecords();
+      })
+      .catch(function() {
+        listEl.innerHTML = '<div class="empty">読み込みに失敗しました</div>';
+      });
+  }
+
+  function renderDateRecords() {
+    var listEl = document.getElementById('dateRecordList');
+    var filtered = dateRecords;
+    if (dateShip !== '全船') {
+      filtered = dateRecords.filter(function(r) { return r.ship === dateShip; });
+    }
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="empty">この日の記録はありません</div>';
+      return;
+    }
+    var html = '<div style="font-size:12px;color:#9ca3af;margin-bottom:8px;">' + filtered.length + '件</div>';
+    filtered.forEach(function(r) {
+      html += '<div class="record">';
+      html += '<div class="record-top">';
+      html += '<span class="record-date">' + escHtml(r.timestamp) + '</span>';
+      html += '<span class="record-name">' + escHtml(r.name) + '</span>';
+      html += '</div>';
+      html += '<div class="record-content">' + escHtml(r.content) + '</div>';
+      html += '<div class="record-bottom">';
+      if (dateShip === '全船') {
+        html += '<span class="record-ship" style="margin-top:0;">' + escHtml(r.ship) + '</span>';
+      } else {
+        html += '<span></span>';
+      }
+      html += '<button class="record-del" onclick="delRecord(' + r.rowIndex + ')">削除</button>';
+      html += '</div>';
+      html += '</div>';
+    });
+    listEl.innerHTML = html;
+  }
+
+  // ============================================================
+  //  名簿タブ
+  // ============================================================
+  function loadCrewList() {
+    rGet({ action: 'crew' }).then(function(res) {
+      var names = res.names;
+      var wrap = document.getElementById('crewListWrap');
+      var countEl = document.getElementById('crewCount');
+      if (!names || names.length === 0) {
+        wrap.innerHTML = '<div class="empty">乗組員が登録されていません</div>';
+        countEl.textContent = '';
+        return;
+      }
+      countEl.textContent = names.length + '名';
+      var html = '';
+      names.forEach(function(n) {
+        html += '<div class="crew-item">';
+        html += '<span class="crew-name">' + escHtml(n) + '</span>';
+        html += '<button class="del-btn" onclick="delCrew(\'' + escAttr(n) + '\')">削除</button>';
+        html += '</div>';
+      });
+      wrap.innerHTML = html;
+    }).catch(function() {
+      document.getElementById('crewListWrap').innerHTML = '<div class="empty">読み込みに失敗しました</div>';
+    });
+  }
+
+  function addCrew() {
+    var input = document.getElementById('newCrewName');
+    var name = input.value.trim();
+    if (!name) return;
+    rPost({ action: 'addCrew', name: name })
+      .then(function(r) { input.value = ''; showCrewMsg('success', r.name + ' を追加しました'); loadCrewList(); })
+      .catch(function(err) { showCrewMsg('error', err && err.message ? err.message : '追加に失敗しました'); });
+  }
+
+  function delCrew(name) {
+    if (!confirm(name + ' を削除しますか？')) return;
+    rPost({ action: 'deleteCrew', name: name })
+      .then(function(r) { showCrewMsg('success', r.name + ' を削除しました'); loadCrewList(); })
+      .catch(function(err) { showCrewMsg('error', err && err.message ? err.message : '削除に失敗しました'); });
+  }
+
+  function showCrewMsg(type, text) {
+    var el = document.getElementById('crewMsg');
+    el.className = 'msg ' + type;
+    el.textContent = text;
+    if (type === 'success') {
+      setTimeout(function() { el.className = 'msg'; }, 3000);
+    }
+  }
+
+  // ===== 記録削除 =====
+  function delRecord(rowIndex) {
+    if (!confirm('この記録を削除しますか？')) return;
+    rPost({ action: 'deleteRow', row: rowIndex })
+      .then(function() {
+        // 再読み込み
+        if (currentPage === 'list') loadListData();
+        else if (currentPage === 'date') searchByDate();
+      })
+      .catch(function(err) { alert(err && err.message ? err.message : '削除に失敗しました'); });
+  }
+
+  // ===== 初期化 =====
+  initList();
+  initDate();
+</script>
+
+</body>
+</html>
