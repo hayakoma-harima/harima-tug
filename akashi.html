@@ -8,125 +8,163 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
-    background: #f5f6f8;
+    background: #eef1f6;
     color: #1a1d23;
     min-height: 100vh;
+    -webkit-text-size-adjust: 100%;
   }
 
   /* ===== ヘッダー ===== */
   .header {
-    background: #1e3a5f;
+    background: #0f2b4c;
     color: #fff;
-    padding: 14px 16px 12px;
+    padding: 16px 16px 14px;
   }
   .header-top {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
   }
-  .header h1 { font-size: 17px; font-weight: 700; }
+  .header h1 { font-size: 20px; font-weight: 700; }
   .header-link {
     color: #93c5fd;
-    font-size: 13px;
+    font-size: 14px;
     text-decoration: none;
+    font-weight: 600;
   }
   .header-meta {
-    font-size: 11px;
-    color: rgba(255,255,255,0.6);
-    line-height: 1.5;
+    font-size: 13px;
+    color: rgba(255,255,255,0.7);
+    line-height: 1.6;
   }
-  .header-meta span { color: rgba(255,255,255,0.9); }
+  .header-meta span { color: #fff; font-weight: 600; }
 
   /* ===== フィルター ===== */
   .filters {
-    padding: 10px 16px;
+    padding: 12px 16px;
     background: #fff;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 2px solid #d1d5db;
   }
   .filter-row {
     display: flex;
-    gap: 6px;
+    gap: 8px;
     flex-wrap: wrap;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
   }
   .filter-row:last-child { margin-bottom: 0; }
   .filter-label {
-    font-size: 11px;
+    font-size: 13px;
     color: #6b7280;
-    font-weight: 600;
+    font-weight: 700;
     width: 100%;
     margin-bottom: 2px;
   }
   .chip {
-    padding: 7px 14px;
+    padding: 9px 18px;
     font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    color: #4b5563;
+    font-size: 15px;
+    font-weight: 700;
+    color: #374151;
     background: #f3f4f6;
-    border: 1.5px solid #e5e7eb;
-    border-radius: 20px;
+    border: 2px solid #d1d5db;
+    border-radius: 24px;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: all 0.15s;
   }
   .chip.active {
-    background: #1e3a5f;
+    background: #0f2b4c;
     color: #fff;
-    border-color: #1e3a5f;
+    border-color: #0f2b4c;
+  }
+
+  /* ===== 記号解説 ===== */
+  .legend {
+    padding: 12px 16px;
+    background: #f8f9fb;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  .legend-title {
+    font-size: 13px;
+    font-weight: 800;
+    color: #374151;
+    margin-bottom: 6px;
+  }
+  .legend-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    font-size: 13px;
+    color: #4b5563;
+    line-height: 1.6;
+  }
+  .legend-items .tag {
+    font-size: 11px;
+    padding: 1px 6px;
+    vertical-align: middle;
   }
 
   /* ===== コンテンツ ===== */
   .content {
-    padding: 10px 16px 24px;
-    max-width: 600px;
+    padding: 8px 12px 80px;
+    max-width: 640px;
     margin: 0 auto;
+  }
+
+  /* ===== 件数 ===== */
+  .count-bar {
+    font-size: 14px;
+    color: #6b7280;
+    font-weight: 600;
+    padding: 8px 4px;
+    text-align: right;
   }
 
   /* ===== 日付見出し ===== */
   .date-heading {
-    font-size: 14px;
-    font-weight: 700;
-    color: #1e3a5f;
-    padding: 12px 0 6px;
+    font-size: 17px;
+    font-weight: 800;
+    color: #0f2b4c;
+    padding: 16px 4px 8px;
+    border-bottom: 2px solid #0f2b4c;
+    margin-bottom: 8px;
   }
-  .date-heading:first-child { padding-top: 4px; }
 
   /* ===== 船カード ===== */
   .ship-card {
     background: #fff;
-    border-radius: 10px;
-    padding: 12px 14px;
-    margin-bottom: 6px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-    border-left: 4px solid #2563eb;
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    border-left: 6px solid #2563eb;
   }
-  .ship-card.giant {
-    background: #fffbeb;
-    border-left-color: #f59e0b;
+  .ship-card.inbound {
+    border-left-color: #2563eb;
   }
   .ship-card.outbound {
     border-left-color: #16a34a;
   }
-  .ship-card.giant.outbound {
-    border-left-color: #f59e0b;
+  .ship-card.giant {
+    background: #fffde7;
+    border-left-color: #e65100;
   }
 
   .ship-row1 {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 4px;
+    gap: 10px;
+    margin-bottom: 6px;
   }
   .ship-time {
-    font-size: 20px;
-    font-weight: 700;
-    color: #1e3a5f;
-    min-width: 50px;
+    font-size: 26px;
+    font-weight: 800;
+    color: #0f2b4c;
+    min-width: 70px;
+    letter-spacing: -0.5px;
   }
   .ship-name {
-    font-size: 14px;
+    font-size: 17px;
     font-weight: 700;
     color: #1a1d23;
     flex: 1;
@@ -138,107 +176,90 @@
 
   .ship-tags {
     display: flex;
-    gap: 4px;
+    gap: 5px;
     flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
   .tag {
-    font-size: 11px;
-    font-weight: 700;
-    padding: 2px 8px;
-    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 6px;
   }
   .tag-in {
-    background: #dbeafe;
-    color: #1e40af;
+    background: #1e40af;
+    color: #fff;
   }
   .tag-out {
-    background: #dcfce7;
-    color: #166534;
+    background: #15803d;
+    color: #fff;
   }
   .tag-giant {
-    background: #fef3c7;
-    color: #92400e;
+    background: #e65100;
+    color: #fff;
   }
   .tag-escort {
-    background: #fce7f3;
-    color: #9d174d;
+    background: #c62828;
+    color: #fff;
   }
   .tag-pilot {
-    background: #e0e7ff;
-    color: #3730a3;
+    background: #4a148c;
+    color: #fff;
   }
 
   .ship-row2 {
-    font-size: 12px;
-    color: #6b7280;
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .ship-detail {
-    white-space: nowrap;
-  }
-  .ship-route {
+    font-size: 15px;
     color: #4b5563;
     font-weight: 500;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    line-height: 1.6;
+  }
+  .ship-route {
+    color: #1a1d23;
+    font-weight: 700;
   }
 
-  /* ===== 件数 ===== */
-  .count-bar {
-    font-size: 12px;
-    color: #9ca3af;
-    padding: 6px 0;
-    text-align: right;
-  }
-
-  /* ===== 空 ===== */
-  .empty {
+  /* ===== 空・読み込み ===== */
+  .empty, .loading {
     text-align: center;
     padding: 40px 16px;
     color: #9ca3af;
-    font-size: 14px;
-  }
-
-  /* ===== ローディング ===== */
-  .loading {
-    text-align: center;
-    padding: 40px 16px;
-    color: #9ca3af;
-    font-size: 14px;
+    font-size: 16px;
   }
 
   /* ===== 更新ボタン ===== */
   .refresh-btn {
     position: fixed;
     bottom: 20px;
-    right: 20px;
-    width: 48px;
-    height: 48px;
-    background: #1e3a5f;
+    right: 16px;
+    width: 52px;
+    height: 52px;
+    background: #0f2b4c;
     color: #fff;
     border: none;
     border-radius: 50%;
-    font-size: 20px;
     cursor: pointer;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    box-shadow: 0 3px 10px rgba(0,0,0,0.3);
     display: flex;
     align-items: center;
     justify-content: center;
     -webkit-tap-highlight-color: transparent;
   }
   .refresh-btn:active { opacity: 0.7; }
-  .refresh-btn.spinning svg {
-    animation: spin 0.8s linear infinite;
-  }
+  .refresh-btn.spinning svg { animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
   /* ===== エラー ===== */
   .error-bar {
     background: #fef2f2;
-    color: #ef4444;
-    padding: 10px 16px;
-    font-size: 13px;
+    color: #dc2626;
+    padding: 12px 16px;
+    font-size: 15px;
+    font-weight: 600;
     text-align: center;
     display: none;
   }
@@ -247,14 +268,12 @@
   /* ===== 出典 ===== */
   .source-note {
     text-align: center;
-    padding: 12px 16px;
-    font-size: 11px;
+    padding: 12px 16px 20px;
+    font-size: 12px;
     color: #9ca3af;
     line-height: 1.6;
   }
-  .source-note a {
-    color: #6b7280;
-  }
+  .source-note a { color: #6b7280; }
 </style>
 </head>
 <body>
@@ -289,6 +308,15 @@
   </div>
 </div>
 
+<div class="legend">
+  <div class="legend-title">【記号解説】</div>
+  <div class="legend-items">
+    <span><span class="tag tag-giant">巨大船</span> 船体長200m以上</span>
+    <span><span class="tag tag-escort">警戒船</span> 警戒船あり</span>
+    <span><span class="tag tag-pilot">水先</span> 水先人乗船</span>
+  </div>
+</div>
+
 <div class="content">
   <div class="count-bar" id="countBar"></div>
   <div id="shipList"><div class="loading">読み込み中...</div></div>
@@ -300,14 +328,13 @@
 </div>
 
 <button class="refresh-btn" id="refreshBtn" onclick="loadData()">
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
     <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/>
     <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
   </svg>
 </button>
 
 <script>
-// ★★★ ここにデプロイしたGASのURLを貼る ★★★
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbzqLvQH0vN6gKvDM7FfTtU3OmXtRaZTJ594TCIu6P0r_M9NSsvS9mQVuucoF7z_Go53/exec';
 
 var allShips = [];
@@ -327,12 +354,10 @@ function setDir(dir) {
 }
 
 function updateFilterUI() {
-  // 港チップ
   var portChips = document.querySelectorAll('.filter-row:first-child .chip');
   portChips.forEach(function(c) {
     c.classList.toggle('active', c.textContent === currentPort);
   });
-  // 方向チップ
   var dirChips = document.querySelectorAll('.filter-row:last-child .chip');
   dirChips.forEach(function(c) {
     var label = c.textContent;
@@ -351,7 +376,6 @@ function loadData() {
       btn.classList.remove('spinning');
       document.getElementById('errorBar').classList.remove('show');
 
-      // 更新日時を日本語表示
       var ut = data.updateTime || '';
       if (ut.match(/^\d{4}-/)) {
         var ud = new Date(ut);
@@ -382,7 +406,6 @@ function renderShips() {
   var list = document.getElementById('shipList');
   var countBar = document.getElementById('countBar');
 
-  // フィルター
   var filtered = allShips.filter(function(s) {
     if (currentPort !== '全部' && s.targetPort !== currentPort) return false;
     if (currentDir !== '全部' && s.direction !== currentDir) return false;
@@ -396,91 +419,67 @@ function renderShips() {
     return;
   }
 
-  // 日時をパースして { dateKey: "MM/DD", time: "HH:MM", month, day } を返す
   var YOUBI = ['日','月','火','水','木','金','土'];
   function parseDT(dt) {
     var str = String(dt);
-    var d, timeStr = '';
-    // Date型（ISO文字列やDate toString）の場合
     if (str.match(/^\d{4}-\d{2}-\d{2}/) || str.match(/Mon|Tue|Wed|Thu|Fri|Sat|Sun/)) {
-      d = new Date(str);
+      var d = new Date(str);
       if (!isNaN(d.getTime())) {
-        var mm = d.getMonth() + 1;
-        var dd = d.getDate();
-        var hh = ('0' + d.getHours()).slice(-2);
-        var mi = ('0' + d.getMinutes()).slice(-2);
-        return { dateKey: mm + '/' + dd, time: hh + ':' + mi, month: mm, day: dd, dow: YOUBI[d.getDay()] };
+        return { dateKey: (d.getMonth()+1)+'/'+d.getDate(), time: ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2), month: d.getMonth()+1, day: d.getDate(), dow: YOUBI[d.getDay()] };
       }
     }
-    // "12/21 15:00" 形式
     var m = str.match(/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}:\d{2})/);
     if (m) {
-      var mm2 = parseInt(m[1]), dd2 = parseInt(m[2]);
-      // 曜日を計算（2026年と仮定）
-      var tmpD = new Date(2026, mm2 - 1, dd2);
-      return { dateKey: mm2 + '/' + dd2, time: m[3], month: mm2, day: dd2, dow: YOUBI[tmpD.getDay()] };
+      var mm = parseInt(m[1]), dd = parseInt(m[2]);
+      var tmpD = new Date(2026, mm-1, dd);
+      return { dateKey: mm+'/'+dd, time: m[3], month: mm, day: dd, dow: YOUBI[tmpD.getDay()] };
     }
     return { dateKey: str, time: '', month: 0, day: 0, dow: '' };
   }
 
-  // 日付ごとにグループ化
   var groups = {};
   var groupOrder = [];
   filtered.forEach(function(s) {
     var p = parseDT(s.datetime);
     s._parsed = p;
-    var dateKey = p.dateKey;
-    if (!groups[dateKey]) {
-      groups[dateKey] = [];
-      groupOrder.push(dateKey);
-    }
-    groups[dateKey].push(s);
+    if (!groups[p.dateKey]) { groups[p.dateKey] = []; groupOrder.push(p.dateKey); }
+    groups[p.dateKey].push(s);
   });
 
   var html = '';
   groupOrder.forEach(function(dateKey) {
-    // 日付見出しを日本語で
     var sample = groups[dateKey][0]._parsed;
-    var heading = sample.month + '月' + sample.day + '日';
-    if (sample.dow) heading += '（' + sample.dow + '）';
-    html += '<div class="date-heading">📅 ' + escHtml(heading) + '</div>';
+    var heading = sample.month + '月' + sample.day + '日（' + sample.dow + '）';
+    html += '<div class="date-heading">' + escHtml(heading) + '</div>';
 
     groups[dateKey].forEach(function(s) {
       var isGiant = (s.category && s.category.indexOf('巨') >= 0);
       var hasEscort = (s.escort && s.escort.indexOf('E') >= 0);
-      var hasPilot = (s.pilot && (s.pilot.indexOf('P') >= 0 || s.pilot.indexOf('C') >= 0 || s.pilot.indexOf('Ｐ') >= 0 || s.pilot.indexOf('Ｃ') >= 0));
+      // P（水先人乗船）のみ表示、C（不乗船）は表示しない
+      var isPilot = (s.pilot && (s.pilot.indexOf('P') >= 0 || s.pilot.indexOf('Ｐ') >= 0));
       var isOut = (s.direction === '出港');
 
       var cardClass = 'ship-card';
       if (isGiant) cardClass += ' giant';
-      if (isOut) cardClass += ' outbound';
+      cardClass += isOut ? ' outbound' : ' inbound';
 
-      // 時刻（パース済みデータを使用）
       var time = s._parsed ? s._parsed.time : '';
 
       html += '<div class="' + cardClass + '">';
-
-      // 1行目：時刻、船名、タグ
       html += '<div class="ship-row1">';
       html += '<span class="ship-time">' + escHtml(time) + '</span>';
       html += '<span class="ship-name">' + escHtml(s.name) + '</span>';
       html += '<span class="ship-tags">';
-      if (isOut) {
-        html += '<span class="tag tag-out">出港</span>';
-      } else {
-        html += '<span class="tag tag-in">入港</span>';
-      }
-      if (isGiant) html += '<span class="tag tag-giant">巨</span>';
+      html += isOut ? '<span class="tag tag-out">出港</span>' : '<span class="tag tag-in">入港</span>';
+      if (isGiant) html += '<span class="tag tag-giant">巨大船</span>';
       if (hasEscort) html += '<span class="tag tag-escort">警戒船</span>';
-      if (hasPilot) html += '<span class="tag tag-pilot">' + escHtml(s.pilot) + '</span>';
-      html += '</span>';
-      html += '</div>';
+      if (isPilot) html += '<span class="tag tag-pilot">水先</span>';
+      html += '</span></div>';
 
-      // 2行目：詳細
       html += '<div class="ship-row2">';
-      html += '<span class="ship-detail">' + escHtml(s.type) + '</span>';
-      if (s.length) html += '<span class="ship-detail">' + escHtml(s.length) + 'm</span>';
-      if (s.tonnage) html += '<span class="ship-detail">' + escHtml(s.tonnage) + 'GT</span>';
+      html += '<span>' + escHtml(s.type) + '</span>';
+      if (s.length) html += '<span>' + escHtml(s.length) + 'm</span>';
+      if (s.tonnage) html += '<span>' + escHtml(s.tonnage) + 'GT</span>';
       html += '<span class="ship-route">' + escHtml(s.origin) + ' → ' + escHtml(s.destination) + '</span>';
       html += '</div>';
 
@@ -491,10 +490,7 @@ function renderShips() {
   list.innerHTML = html;
 }
 
-// 初回読み込み
 loadData();
-
-// 10分ごと自動更新
 setInterval(loadData, 10 * 60 * 1000);
 </script>
 
