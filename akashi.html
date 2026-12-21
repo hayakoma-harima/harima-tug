@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>明石海峡 大型船予定</title>
+<title>大型船入航予定情報 - 明石海峡航路</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -261,12 +261,12 @@
 
 <div class="header">
   <div class="header-top">
-    <h1>明石海峡 大型船予定</h1>
+    <h1>大型船入航予定情報</h1>
     <a href="index.html" class="header-link">総合ページ</a>
   </div>
   <div class="header-meta">
-    海保更新: <span id="updateTime">---</span><br>
-    対象期間: <span id="period">---</span>
+    明石海峡航路（大阪マーチス）<br>
+    更新: <span id="updateTime">---</span>　対象: <span id="period">---</span>
   </div>
 </div>
 
@@ -295,7 +295,7 @@
 </div>
 
 <div class="source-note">
-  出典：<a href="https://www6.kaiho.mlit.go.jp/osakawan/schedule/AKASHI/schedule_3.html" target="_blank" rel="noopener">大阪湾海上交通センター 明石海峡航路 入航予定船</a><br>
+  出典：<a href="https://www6.kaiho.mlit.go.jp/osakawan/schedule/AKASHI/schedule_3.html" target="_blank" rel="noopener">大阪マーチス 大型船入航予定情報 - 明石海峡航路</a><br>
   30分ごとに自動取得
 </div>
 
@@ -351,7 +351,15 @@ function loadData() {
       btn.classList.remove('spinning');
       document.getElementById('errorBar').classList.remove('show');
 
-      document.getElementById('updateTime').textContent = data.updateTime || '---';
+      // 更新日時を日本語表示
+      var ut = data.updateTime || '';
+      if (ut.match(/^\d{4}-/)) {
+        var ud = new Date(ut);
+        if (!isNaN(ud.getTime())) {
+          ut = (ud.getMonth()+1) + '/' + ud.getDate() + ' ' + ('0'+ud.getHours()).slice(-2) + ':' + ('0'+ud.getMinutes()).slice(-2);
+        }
+      }
+      document.getElementById('updateTime').textContent = ut || '---';
       document.getElementById('period').textContent = data.period || '---';
       allShips = data.ships || [];
       renderShips();
@@ -388,13 +396,40 @@ function renderShips() {
     return;
   }
 
+  // 日時をパースして { dateKey: "MM/DD", time: "HH:MM", month, day } を返す
+  var YOUBI = ['日','月','火','水','木','金','土'];
+  function parseDT(dt) {
+    var str = String(dt);
+    var d, timeStr = '';
+    // Date型（ISO文字列やDate toString）の場合
+    if (str.match(/^\d{4}-\d{2}-\d{2}/) || str.match(/Mon|Tue|Wed|Thu|Fri|Sat|Sun/)) {
+      d = new Date(str);
+      if (!isNaN(d.getTime())) {
+        var mm = d.getMonth() + 1;
+        var dd = d.getDate();
+        var hh = ('0' + d.getHours()).slice(-2);
+        var mi = ('0' + d.getMinutes()).slice(-2);
+        return { dateKey: mm + '/' + dd, time: hh + ':' + mi, month: mm, day: dd, dow: YOUBI[d.getDay()] };
+      }
+    }
+    // "12/21 15:00" 形式
+    var m = str.match(/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}:\d{2})/);
+    if (m) {
+      var mm2 = parseInt(m[1]), dd2 = parseInt(m[2]);
+      // 曜日を計算（2026年と仮定）
+      var tmpD = new Date(2026, mm2 - 1, dd2);
+      return { dateKey: mm2 + '/' + dd2, time: m[3], month: mm2, day: dd2, dow: YOUBI[tmpD.getDay()] };
+    }
+    return { dateKey: str, time: '', month: 0, day: 0, dow: '' };
+  }
+
   // 日付ごとにグループ化
   var groups = {};
   var groupOrder = [];
   filtered.forEach(function(s) {
-    // 日時は "12/21 15:00" のような形式
-    var parts = s.datetime.split(' ');
-    var dateKey = parts[0] || '';
+    var p = parseDT(s.datetime);
+    s._parsed = p;
+    var dateKey = p.dateKey;
     if (!groups[dateKey]) {
       groups[dateKey] = [];
       groupOrder.push(dateKey);
@@ -404,13 +439,10 @@ function renderShips() {
 
   var html = '';
   groupOrder.forEach(function(dateKey) {
-    // 日付見出し
-    var heading = dateKey;
-    // MM/DD → M月D日 に変換
-    var dp = dateKey.split('/');
-    if (dp.length === 2) {
-      heading = parseInt(dp[0]) + '月' + parseInt(dp[1]) + '日';
-    }
+    // 日付見出しを日本語で
+    var sample = groups[dateKey][0]._parsed;
+    var heading = sample.month + '月' + sample.day + '日';
+    if (sample.dow) heading += '（' + sample.dow + '）';
     html += '<div class="date-heading">📅 ' + escHtml(heading) + '</div>';
 
     groups[dateKey].forEach(function(s) {
@@ -423,9 +455,8 @@ function renderShips() {
       if (isGiant) cardClass += ' giant';
       if (isOut) cardClass += ' outbound';
 
-      // 時刻
-      var timeParts = s.datetime.split(' ');
-      var time = timeParts[1] || '';
+      // 時刻（パース済みデータを使用）
+      var time = s._parsed ? s._parsed.time : '';
 
       html += '<div class="' + cardClass + '">';
 
