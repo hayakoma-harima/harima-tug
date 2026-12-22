@@ -247,6 +247,9 @@ var PORTS = {
 
 var currentPort = 'higashiharima';
 
+// GAS Web App URL（注意報取得用） ※デプロイ後にURLを貼り替える
+var WARNING_GAS_URL = 'https://script.google.com/macros/s/AKfycbwD3X4ell7Rak-RtbubhdMyrpF9cb5ZHafpG8QyVoqXjHuq21h2ySPWx5WMElcOwwvUgA/exec';
+
 // Warning type names
 var WARNING_NAMES = {
   '02': '暴風警報', '03': '大雨警報', '04': '洪水警報', '05': '暴風雪警報',
@@ -340,48 +343,40 @@ function loadWarnings(port) {
     return;
   }
 
-  var url = 'https://www.jma.go.jp/bosai/warning/data/warning/' + port.jmaPref + '.json';
-  fetch(url)
+  // GAS経由で気象庁の注意報を取得（直接fetchだとCORSでブロックされる）
+  var gasUrl = WARNING_GAS_URL + '?pref=' + port.jmaPref;
+  fetch(gasUrl)
     .then(function(r) { return r.json(); })
     .then(function(data) {
-      var warnings = [];
-      // Parse JMA warning JSON structure
-      if (data.areaTypes) {
-        data.areaTypes.forEach(function(areaType) {
-          if (areaType.areas) {
-            areaType.areas.forEach(function(area) {
-              // Match by area name if provided, otherwise show all
-              var match = !port.jmaArea || area.name.indexOf(port.jmaArea) >= 0 ||
-                port.jmaArea.indexOf(area.name) >= 0 || port.name.indexOf(area.name) >= 0;
-              if (match && area.warnings) {
-                area.warnings.forEach(function(w) {
-                  if (w.status === '発表' || w.status === '継続') {
-                    var name = WARNING_NAMES[w.code] || ('警報/注意報 ' + w.code);
-                    warnings.push({ name: name, code: w.code, area: area.name, status: w.status });
-                  }
-                });
-              }
-            });
-          }
-        });
-      }
-
       var container = document.getElementById('warningContent');
       container.innerHTML = '';
 
-      if (warnings.length === 0) {
+      if (!data.success) {
+        container.innerHTML = '<div class="warning-error">注意報の取得に失敗しました（<a href="https://www.jma.go.jp/bosai/warning/" target="_blank" style="color:#1976d2;">気象庁で確認</a>）</div>';
+        container.style.display = '';
+        document.getElementById('warningLoading').style.display = 'none';
+        return;
+      }
+
+      var warnings = data.warnings || [];
+      // エリアでフィルタ
+      var filtered = warnings.filter(function(w) {
+        if (!port.jmaArea) return true;
+        return w.area.indexOf(port.jmaArea) >= 0 || port.jmaArea.indexOf(w.area) >= 0 || port.name.indexOf(w.area) >= 0;
+      });
+
+      if (filtered.length === 0) {
         container.innerHTML = '<div class="warning-banner warning-none">✅ 現在、注意報・警報は発表されていません</div>';
       } else {
-        // Deduplicate by name
         var seen = {};
-        warnings.forEach(function(w) {
-          var key = w.name;
-          if (!seen[key]) {
-            seen[key] = w;
+        filtered.forEach(function(w) {
+          var name = WARNING_NAMES[w.code] || ('警報/注意報 ' + w.code);
+          if (!seen[name]) {
+            seen[name] = true;
             var cls = 'warning-chuui';
-            if (w.name.indexOf('特別警報') >= 0) cls = 'warning-special';
-            else if (w.name.indexOf('警報') >= 0) cls = 'warning-keikai';
-            container.innerHTML += '<div class="warning-banner ' + cls + '">⚠️ ' + w.name +
+            if (name.indexOf('特別警報') >= 0) cls = 'warning-special';
+            else if (name.indexOf('警報') >= 0) cls = 'warning-keikai';
+            container.innerHTML += '<div class="warning-banner ' + cls + '">⚠️ ' + name +
               '<span style="font-size:12px;font-weight:400;margin-left:8px;">（' + w.area + '）</span></div>';
           }
         });
@@ -557,7 +552,10 @@ function loadMarine(port) {
 
       // ===== Tide graph =====
       if (h.sea_level_height_msl) {
-        drawTideGraph(h.time, h.sea_level_height_msl);
+        // 先に表示してからグラフ描画（display:noneだとcanvas幅が0になる）
+        document.getElementById('tideLoading').style.display = 'none';
+        document.getElementById('tideContent').style.display = '';
+        setTimeout(function() { drawTideGraph(h.time, h.sea_level_height_msl); }, 50);
       } else {
         document.getElementById('tideLoading').textContent = 'この地点の潮汐データはありません';
       }
@@ -670,9 +668,6 @@ function drawTideGraph(times, levels) {
     var cls = e.type === '満潮' ? 'tide-high' : 'tide-low';
     evDiv.innerHTML += '<div class="tide-event ' + cls + '">' + e.type + ' ' + e.hour + ':00 (' + e.level.toFixed(2) + 'm)</div>';
   });
-
-  document.getElementById('tideLoading').style.display = 'none';
-  document.getElementById('tideContent').style.display = '';
 }
 
 // Initial load
