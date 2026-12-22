@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>気象・潮汐情報</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', sans-serif; background: #f0f4f8; color: #1a2a3a; padding: 12px; }
+
+h1 { text-align: center; font-size: 20px; padding: 14px 0 10px; color: #0d47a1; }
+.subtitle { text-align: center; font-size: 13px; color: #6b7280; margin-bottom: 14px; }
+
+/* Port selector */
+.port-selector { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 16px; }
+.port-btn {
+  padding: 10px 16px; border: 2px solid #1976d2; border-radius: 8px;
+  background: #fff; color: #1976d2; font-size: 15px; font-weight: 600;
+  cursor: pointer; transition: all 0.2s;
+}
+.port-btn.active { background: #1976d2; color: #fff; }
+
+/* Custom port search */
+.custom-search { display: flex; gap: 8px; margin: 0 auto 16px; max-width: 500px; }
+.custom-search input {
+  flex: 1; padding: 10px 14px; border: 2px solid #d1d5db; border-radius: 8px;
+  font-size: 15px; outline: none;
+}
+.custom-search input:focus { border-color: #1976d2; }
+.custom-search button {
+  padding: 10px 18px; background: #1976d2; color: #fff; border: none;
+  border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+
+/* Cards */
+.card {
+  background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+.card-title {
+  font-size: 16px; font-weight: 700; color: #0d47a1; margin-bottom: 12px;
+  padding-bottom: 8px; border-bottom: 2px solid #e3f2fd;
+}
+
+/* Loading */
+.loading { text-align: center; padding: 30px; color: #9ca3af; font-size: 15px; }
+
+/* Warnings */
+.warning-banner {
+  padding: 12px 16px; border-radius: 10px; margin-bottom: 10px;
+  font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px;
+}
+.warning-keikai { background: #fef3c7; color: #92400e; border-left: 4px solid #f59e0b; }
+.warning-chuui { background: #fef9c3; color: #854d0e; border-left: 4px solid #eab308; }
+.warning-special { background: #fce4ec; color: #b71c1c; border-left: 4px solid #ef4444; }
+.warning-none { background: #f0fdf4; color: #166534; text-align: center; font-weight: 500; }
+.warning-error { background: #f8fafc; color: #6b7280; text-align: center; font-weight: 400; font-size: 13px; }
+
+/* Weather current */
+.weather-now { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.weather-icon { font-size: 48px; }
+.weather-temp { font-size: 42px; font-weight: 700; color: #1a2a3a; }
+.weather-temp span { font-size: 22px; font-weight: 400; color: #6b7280; }
+.weather-details { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; flex: 1; min-width: 200px; }
+.weather-detail { display: flex; align-items: center; gap: 6px; }
+.weather-detail .label { font-size: 13px; color: #6b7280; }
+.weather-detail .value { font-size: 17px; font-weight: 600; }
+
+.wind-arrow { display: inline-block; font-size: 20px; transition: transform 0.3s; }
+
+/* Hourly forecast */
+.hourly-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.hourly-row { display: flex; gap: 2px; min-width: max-content; }
+.hourly-item {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 10px; min-width: 56px; border-radius: 8px;
+}
+.hourly-item.now { background: #e3f2fd; }
+.hourly-time { font-size: 13px; color: #6b7280; font-weight: 600; }
+.hourly-icon { font-size: 22px; }
+.hourly-temp { font-size: 15px; font-weight: 700; }
+.hourly-wind { font-size: 12px; color: #6b7280; }
+
+/* Tide graph */
+.tide-graph-container { position: relative; width: 100%; }
+canvas#tideCanvas { width: 100%; height: 200px; display: block; }
+.tide-info-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.tide-event { padding: 8px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; }
+.tide-high { background: #e3f2fd; color: #1565c0; }
+.tide-low { background: #fff3e0; color: #e65100; }
+
+/* Current info grid */
+.current-info { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.current-item {
+  background: #f8fafc; border-radius: 10px; padding: 14px; text-align: center;
+}
+.current-label { font-size: 13px; color: #6b7280; margin-bottom: 4px; }
+.current-value { font-size: 22px; font-weight: 700; }
+.current-unit { font-size: 13px; color: #6b7280; }
+
+/* Tidal current section */
+.current-flow { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.current-arrow-box {
+  width: 80px; height: 80px; background: #e8f5e9; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 36px; flex-shrink: 0;
+}
+.current-detail-box { flex: 1; min-width: 150px; }
+.current-detail-box .big-val { font-size: 28px; font-weight: 700; color: #2e7d32; }
+.current-detail-box .big-unit { font-size: 14px; color: #6b7280; }
+.current-detail-box .sub-info { font-size: 14px; color: #4b5563; margin-top: 4px; }
+
+/* Hourly current scroll */
+.current-hourly-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 12px; }
+.current-hourly-row { display: flex; gap: 2px; min-width: max-content; }
+.current-hourly-item {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 8px; min-width: 52px; border-radius: 8px; font-size: 12px;
+}
+.current-hourly-item.now { background: #e8f5e9; }
+.current-hourly-item .ch-time { font-weight: 600; color: #6b7280; }
+.current-hourly-item .ch-arrow { font-size: 18px; }
+.current-hourly-item .ch-speed { font-weight: 700; font-size: 13px; }
+
+.links-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb; }
+.links-row a {
+  padding: 8px 14px; background: #e8f5e9; color: #2e7d32; border-radius: 8px;
+  text-decoration: none; font-size: 13px; font-weight: 600;
+}
+
+/* Source note */
+.source-note { text-align: center; font-size: 11px; color: #9ca3af; margin-top: 16px; padding: 8px; }
+
+@media (max-width: 480px) {
+  .weather-temp { font-size: 36px; }
+  .current-info { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<h1>気象・潮汐情報</h1>
+<p class="subtitle">港を選択してください</p>
+
+<div class="port-selector" id="portSelector">
+  <button class="port-btn active" data-port="higashiharima">東播磨</button>
+  <button class="port-btn" data-port="shikama">飾磨</button>
+  <button class="port-btn" data-port="hirohata">広畑</button>
+  <button class="port-btn" data-port="mizushima">水島</button>
+</div>
+
+<div class="custom-search">
+  <input type="text" id="customPort" placeholder="全国の港名で検索（例：横浜）">
+  <button onclick="searchPort()">検索</button>
+</div>
+
+<!-- Warnings -->
+<div class="card" id="warningCard">
+  <div class="card-title">⚠️ 注意報・警報</div>
+  <div class="loading" id="warningLoading">読み込み中...</div>
+  <div id="warningContent" style="display:none;"></div>
+</div>
+
+<!-- Current Weather -->
+<div class="card" id="weatherCard">
+  <div class="card-title" id="portName">📍 東播磨港の天気</div>
+  <div class="loading" id="weatherLoading">読み込み中...</div>
+  <div id="weatherContent" style="display:none;">
+    <div class="weather-now">
+      <div class="weather-icon" id="wxIcon">☀️</div>
+      <div class="weather-temp" id="wxTemp">--<span>℃</span></div>
+      <div class="weather-details">
+        <div class="weather-detail">
+          <div><span class="label">風速</span><br><span class="value" id="wxWind">--</span> <span class="label">m/s</span></div>
+        </div>
+        <div class="weather-detail">
+          <div><span class="label">風向</span><br><span class="wind-arrow" id="wxWindDir">↓</span> <span class="value" id="wxWindDirText">--</span></div>
+        </div>
+        <div class="weather-detail">
+          <div><span class="label">湿度</span><br><span class="value" id="wxHumidity">--</span><span class="label">%</span></div>
+        </div>
+        <div class="weather-detail">
+          <div><span class="label">気圧</span><br><span class="value" id="wxPressure">--</span><span class="label">hPa</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hourly forecast -->
+<div class="card">
+  <div class="card-title">⏱ 時間ごとの予報</div>
+  <div class="loading" id="hourlyLoading">読み込み中...</div>
+  <div class="hourly-scroll" id="hourlyContent" style="display:none;">
+    <div class="hourly-row" id="hourlyRow"></div>
+  </div>
+</div>
+
+<!-- Tide graph -->
+<div class="card">
+  <div class="card-title">🌊 潮汐（満潮・干潮）</div>
+  <div class="loading" id="tideLoading">読み込み中...</div>
+  <div id="tideContent" style="display:none;">
+    <div class="tide-graph-container">
+      <canvas id="tideCanvas" height="200"></canvas>
+    </div>
+    <div class="tide-info-row" id="tideEvents"></div>
+  </div>
+</div>
+
+<!-- Tidal current -->
+<div class="card">
+  <div class="card-title">🔄 潮流</div>
+  <div class="loading" id="currentLoading">読み込み中...</div>
+  <div id="currentContent" style="display:none;">
+    <div class="current-flow" id="currentNow"></div>
+    <div class="current-hourly-scroll" id="currentHourlyWrap" style="display:none;">
+      <div class="current-hourly-row" id="currentHourlyRow"></div>
+    </div>
+    <div class="links-row">
+      <a href="https://www1.kaiho.mlit.go.jp/KANKYO/TIDE/curr_pred/" target="_blank">🔗 海保 潮流推算（詳細）</a>
+    </div>
+  </div>
+</div>
+
+<!-- Marine / Wave -->
+<div class="card">
+  <div class="card-title">🌊 海況（波高・うねり）</div>
+  <div class="loading" id="marineLoading">読み込み中...</div>
+  <div id="marineContent" style="display:none;">
+    <div class="current-info" id="marineInfo"></div>
+  </div>
+</div>
+
+<div class="source-note">
+  天気: Open-Meteo.com (CC BY 4.0) | 注意報: 気象庁 | 潮流: Open-Meteo + 海上保安庁<br>
+  ※潮汐・潮流は概算値です。正確な値は気象庁潮位表・海保潮流推算をご確認ください。
+</div>
+
+<script>
+var PORTS = {
+  higashiharima: { name: '東播磨港', lat: 34.7267, lon: 134.8406, jmaPref: '280000', jmaArea: '播磨南東部' },
+  shikama:       { name: '姫路港（飾磨）', lat: 34.7867, lon: 134.6539, jmaPref: '280000', jmaArea: '播磨南西部' },
+  hirohata:      { name: '広畑港', lat: 34.7817, lon: 134.6228, jmaPref: '280000', jmaArea: '播磨南西部' },
+  mizushima:     { name: '水島港', lat: 34.4906, lon: 133.7356, jmaPref: '330000', jmaArea: '倉敷' }
+};
+
+var currentPort = 'higashiharima';
+
+// Warning type names
+var WARNING_NAMES = {
+  '02': '暴風警報', '03': '大雨警報', '04': '洪水警報', '05': '暴風雪警報',
+  '06': '大雪警報', '07': '波浪警報', '08': '高潮警報', '09': '高潮特別警報',
+  '10': '大雨注意報', '12': '大雪注意報', '13': '風雪注意報', '14': '雷注意報',
+  '15': '強風注意報', '16': '波浪注意報', '17': '融雪注意報', '18': '洪水注意報',
+  '19': '高潮注意報', '20': '濃霧注意報', '21': '乾燥注意報', '22': 'なだれ注意報',
+  '23': '低温注意報', '24': '霜注意報', '25': '着氷注意報', '26': '着雪注意報',
+  '32': '暴風特別警報', '33': '大雨特別警報', '35': '暴風雪特別警報',
+  '36': '大雪特別警報', '37': '波浪特別警報'
+};
+
+function wxCodeToEmoji(code) {
+  if (code === 0) return '☀️';
+  if (code <= 3) return ['🌤', '⛅', '☁️'][code - 1];
+  if (code <= 48) return '🌫️';
+  if (code <= 55) return '🌦️';
+  if (code <= 65) return '🌧️';
+  if (code <= 75) return '🌨️';
+  if (code <= 82) return '🌧️';
+  return '⛈️';
+}
+
+function windDirText(deg) {
+  var dirs = ['北','北北東','北東','東北東','東','東南東','南東','南南東','南','南南西','南西','西南西','西','西北西','北西','北北西'];
+  return dirs[Math.round(deg / 22.5) % 16];
+}
+
+// Wind direction arrow character based on degree (arrow shows FROM direction)
+function dirArrow(deg) {
+  var arrows = ['↓','↙','←','↖','↑','↗','→','↘'];
+  return arrows[Math.round(deg / 45) % 8];
+}
+
+// Port buttons
+document.querySelectorAll('.port-btn').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.port-btn').forEach(function(b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    currentPort = btn.dataset.port;
+    loadAll(PORTS[currentPort]);
+  });
+});
+
+function searchPort() {
+  var q = document.getElementById('customPort').value.trim();
+  if (!q) return;
+  fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=1&language=ja&country_code=JP')
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (data.results && data.results.length > 0) {
+        var r = data.results[0];
+        document.querySelectorAll('.port-btn').forEach(function(b) { b.classList.remove('active'); });
+        // Rough prefecture mapping by longitude/latitude
+        var prefCode = '280000'; // default Hyogo
+        if (r.longitude < 134.0) prefCode = '330000'; // Okayama
+        loadAll({ name: r.name, lat: r.latitude, lon: r.longitude, jmaPref: prefCode, jmaArea: '' });
+      } else {
+        document.getElementById('warningContent').innerHTML = '<div class="warning-error">場所が見つかりませんでした</div>';
+        document.getElementById('warningContent').style.display = '';
+        document.getElementById('warningLoading').style.display = 'none';
+      }
+    })
+    .catch(function() {
+      document.getElementById('warningContent').innerHTML = '<div class="warning-error">検索に失敗しました</div>';
+      document.getElementById('warningContent').style.display = '';
+      document.getElementById('warningLoading').style.display = 'none';
+    });
+}
+
+document.getElementById('customPort').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') searchPort();
+});
+
+function loadAll(port) {
+  document.getElementById('portName').textContent = '📍 ' + port.name + 'の天気';
+  loadWarnings(port);
+  loadWeather(port);
+  loadMarine(port);
+}
+
+// ===== Warnings (JMA) =====
+function loadWarnings(port) {
+  document.getElementById('warningLoading').style.display = '';
+  document.getElementById('warningContent').style.display = 'none';
+
+  if (!port.jmaPref) {
+    document.getElementById('warningContent').innerHTML = '<div class="warning-error">この地点の注意報データは取得できません</div>';
+    document.getElementById('warningContent').style.display = '';
+    document.getElementById('warningLoading').style.display = 'none';
+    return;
+  }
+
+  var url = 'https://www.jma.go.jp/bosai/warning/data/warning/' + port.jmaPref + '.json';
+  fetch(url)
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      var warnings = [];
+      // Parse JMA warning JSON structure
+      if (data.areaTypes) {
+        data.areaTypes.forEach(function(areaType) {
+          if (areaType.areas) {
+            areaType.areas.forEach(function(area) {
+              // Match by area name if provided, otherwise show all
+              var match = !port.jmaArea || area.name.indexOf(port.jmaArea) >= 0 ||
+                port.jmaArea.indexOf(area.name) >= 0 || port.name.indexOf(area.name) >= 0;
+              if (match && area.warnings) {
+                area.warnings.forEach(function(w) {
+                  if (w.status === '発表' || w.status === '継続') {
+                    var name = WARNING_NAMES[w.code] || ('警報/注意報 ' + w.code);
+                    warnings.push({ name: name, code: w.code, area: area.name, status: w.status });
+                  }
+                });
+              }
+            });
+          }
+        });
+      }
+
+      var container = document.getElementById('warningContent');
+      container.innerHTML = '';
+
+      if (warnings.length === 0) {
+        container.innerHTML = '<div class="warning-banner warning-none">✅ 現在、注意報・警報は発表されていません</div>';
+      } else {
+        // Deduplicate by name
+        var seen = {};
+        warnings.forEach(function(w) {
+          var key = w.name;
+          if (!seen[key]) {
+            seen[key] = w;
+            var cls = 'warning-chuui';
+            if (w.name.indexOf('特別警報') >= 0) cls = 'warning-special';
+            else if (w.name.indexOf('警報') >= 0) cls = 'warning-keikai';
+            container.innerHTML += '<div class="warning-banner ' + cls + '">⚠️ ' + w.name +
+              '<span style="font-size:12px;font-weight:400;margin-left:8px;">（' + w.area + '）</span></div>';
+          }
+        });
+      }
+
+      container.style.display = '';
+      document.getElementById('warningLoading').style.display = 'none';
+    })
+    .catch(function(e) {
+      var container = document.getElementById('warningContent');
+      container.innerHTML = '<div class="warning-error">注意報の取得に失敗しました（<a href="https://www.jma.go.jp/bosai/warning/" target="_blank" style="color:#1976d2;">気象庁で確認</a>）</div>';
+      container.style.display = '';
+      document.getElementById('warningLoading').style.display = 'none';
+    });
+}
+
+// ===== Weather =====
+function loadWeather(port) {
+  document.getElementById('weatherLoading').style.display = '';
+  document.getElementById('weatherContent').style.display = 'none';
+  document.getElementById('hourlyLoading').style.display = '';
+  document.getElementById('hourlyContent').style.display = 'none';
+  document.getElementById('tideLoading').style.display = '';
+  document.getElementById('tideContent').style.display = 'none';
+
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + port.lat +
+    '&longitude=' + port.lon +
+    '&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl' +
+    '&hourly=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m' +
+    '&timezone=Asia/Tokyo&forecast_days=2';
+
+  fetch(url)
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      var c = data.current;
+      document.getElementById('wxIcon').textContent = wxCodeToEmoji(c.weather_code);
+      document.getElementById('wxTemp').innerHTML = Math.round(c.temperature_2m) + '<span>℃</span>';
+      document.getElementById('wxWind').textContent = c.wind_speed_10m.toFixed(1);
+      document.getElementById('wxWindDirText').textContent = windDirText(c.wind_direction_10m);
+      document.getElementById('wxWindDir').style.transform = 'rotate(' + c.wind_direction_10m + 'deg)';
+      document.getElementById('wxHumidity').textContent = Math.round(c.relative_humidity_2m);
+      document.getElementById('wxPressure').textContent = Math.round(c.pressure_msl);
+      document.getElementById('weatherLoading').style.display = 'none';
+      document.getElementById('weatherContent').style.display = '';
+
+      // Hourly
+      var h = data.hourly;
+      var nowHour = new Date().getHours();
+      var row = document.getElementById('hourlyRow');
+      row.innerHTML = '';
+      var startIdx = 0;
+      for (var i = 0; i < h.time.length; i++) {
+        var t = new Date(h.time[i]);
+        if (t.getDate() === new Date().getDate() && t.getHours() === nowHour) { startIdx = i; break; }
+      }
+      for (var i = startIdx; i < Math.min(startIdx + 24, h.time.length); i++) {
+        var t = new Date(h.time[i]);
+        var isNow = (i === startIdx);
+        var div = document.createElement('div');
+        div.className = 'hourly-item' + (isNow ? ' now' : '');
+        div.innerHTML =
+          '<div class="hourly-time">' + (isNow ? '今' : t.getHours() + '時') + '</div>' +
+          '<div class="hourly-icon">' + wxCodeToEmoji(h.weather_code[i]) + '</div>' +
+          '<div class="hourly-temp">' + Math.round(h.temperature_2m[i]) + '°</div>' +
+          '<div class="hourly-wind">' + h.wind_speed_10m[i].toFixed(0) + 'm/s</div>';
+        row.appendChild(div);
+      }
+      document.getElementById('hourlyLoading').style.display = 'none';
+      document.getElementById('hourlyContent').style.display = '';
+    })
+    .catch(function() {
+      document.getElementById('weatherLoading').textContent = '取得に失敗しました';
+    });
+}
+
+// ===== Marine (wave, tide, current) =====
+function loadMarine(port) {
+  document.getElementById('marineLoading').style.display = '';
+  document.getElementById('marineContent').style.display = 'none';
+  document.getElementById('currentLoading').style.display = '';
+  document.getElementById('currentContent').style.display = 'none';
+
+  var url = 'https://marine-api.open-meteo.com/v1/marine?latitude=' + port.lat +
+    '&longitude=' + port.lon +
+    '&hourly=wave_height,wave_direction,wave_period,swell_wave_height,sea_level_height_msl,ocean_current_velocity,ocean_current_direction' +
+    '&timezone=Asia/Tokyo&forecast_days=2';
+
+  fetch(url)
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      var h = data.hourly;
+      if (!h) {
+        document.getElementById('marineLoading').textContent = 'この地点の海況データはありません';
+        document.getElementById('currentLoading').textContent = 'この地点の潮流データはありません';
+        return;
+      }
+
+      // Current hour index
+      var nowHour = new Date().getHours();
+      var startIdx = 0;
+      for (var i = 0; i < h.time.length; i++) {
+        var t = new Date(h.time[i]);
+        if (t.getDate() === new Date().getDate() && t.getHours() === nowHour) { startIdx = i; break; }
+      }
+
+      // ===== Wave/Marine info =====
+      var info = document.getElementById('marineInfo');
+      var waveH = h.wave_height ? h.wave_height[startIdx] : null;
+      var waveD = h.wave_direction ? h.wave_direction[startIdx] : null;
+      var waveP = h.wave_period ? h.wave_period[startIdx] : null;
+      var swellH = h.swell_wave_height ? h.swell_wave_height[startIdx] : null;
+
+      info.innerHTML = '';
+      if (waveH !== null) info.innerHTML += '<div class="current-item"><div class="current-label">波高</div><div class="current-value">' + waveH.toFixed(1) + '<span class="current-unit"> m</span></div></div>';
+      if (waveP !== null) info.innerHTML += '<div class="current-item"><div class="current-label">波周期</div><div class="current-value">' + waveP.toFixed(1) + '<span class="current-unit"> 秒</span></div></div>';
+      if (waveD !== null) info.innerHTML += '<div class="current-item"><div class="current-label">波向</div><div class="current-value">' + windDirText(waveD) + '</div></div>';
+      if (swellH !== null) info.innerHTML += '<div class="current-item"><div class="current-label">うねり</div><div class="current-value">' + swellH.toFixed(1) + '<span class="current-unit"> m</span></div></div>';
+      if (!info.innerHTML) info.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#9ca3af;">データなし</div>';
+      document.getElementById('marineLoading').style.display = 'none';
+      document.getElementById('marineContent').style.display = '';
+
+      // ===== Tidal current =====
+      var curVel = h.ocean_current_velocity;
+      var curDir = h.ocean_current_direction;
+      var nowDiv = document.getElementById('currentNow');
+      nowDiv.innerHTML = '';
+
+      if (curVel && curVel[startIdx] !== null) {
+        var vel = curVel[startIdx];
+        var dir = curDir ? curDir[startIdx] : null;
+        // Convert m/s to knots (1 m/s = 1.94384 knots)
+        var velKn = vel * 1.94384;
+
+        nowDiv.innerHTML =
+          '<div class="current-arrow-box">' +
+            '<span style="transform:rotate(' + (dir || 0) + 'deg);display:inline-block;">➤</span>' +
+          '</div>' +
+          '<div class="current-detail-box">' +
+            '<div><span class="big-val">' + velKn.toFixed(1) + '</span> <span class="big-unit">ノット</span>' +
+            '<span style="font-size:14px;color:#6b7280;margin-left:8px;">(' + vel.toFixed(2) + ' m/s)</span></div>' +
+            '<div class="sub-info">流向: ' + (dir !== null ? windDirText(dir) + '（' + Math.round(dir) + '°）' : '---') + '</div>' +
+          '</div>';
+
+        // Hourly current timeline
+        var cRow = document.getElementById('currentHourlyRow');
+        cRow.innerHTML = '';
+        for (var i = startIdx; i < Math.min(startIdx + 24, curVel.length); i++) {
+          if (curVel[i] === null) continue;
+          var t = new Date(h.time[i]);
+          var isNow = (i === startIdx);
+          var vKn = curVel[i] * 1.94384;
+          var d = curDir ? curDir[i] : 0;
+          var div = document.createElement('div');
+          div.className = 'current-hourly-item' + (isNow ? ' now' : '');
+          div.innerHTML =
+            '<div class="ch-time">' + (isNow ? '今' : t.getHours() + '時') + '</div>' +
+            '<div class="ch-arrow" style="transform:rotate(' + (d || 0) + 'deg);">➤</div>' +
+            '<div class="ch-speed">' + vKn.toFixed(1) + 'kn</div>';
+          cRow.appendChild(div);
+        }
+        document.getElementById('currentHourlyWrap').style.display = '';
+      } else {
+        nowDiv.innerHTML =
+          '<div style="width:100%;text-align:center;color:#6b7280;padding:10px;">' +
+            'この地点の潮流データは取得できません<br>' +
+            '<span style="font-size:13px;">下のリンクから海保の潮流推算をご確認ください</span>' +
+          '</div>';
+        document.getElementById('currentHourlyWrap').style.display = 'none';
+      }
+
+      document.getElementById('currentLoading').style.display = 'none';
+      document.getElementById('currentContent').style.display = '';
+
+      // ===== Tide graph =====
+      if (h.sea_level_height_msl) {
+        drawTideGraph(h.time, h.sea_level_height_msl);
+      } else {
+        document.getElementById('tideLoading').textContent = 'この地点の潮汐データはありません';
+      }
+    })
+    .catch(function() {
+      document.getElementById('marineLoading').textContent = '取得に失敗しました';
+      document.getElementById('tideLoading').textContent = '取得に失敗しました';
+      document.getElementById('currentLoading').textContent = '取得に失敗しました';
+    });
+}
+
+function drawTideGraph(times, levels) {
+  var canvas = document.getElementById('tideCanvas');
+  var ctx = canvas.getContext('2d');
+  var dpr = window.devicePixelRatio || 1;
+  var rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = 200 * dpr;
+  ctx.scale(dpr, dpr);
+  var W = rect.width;
+  var H = 200;
+
+  var nowHour = new Date().getHours();
+  var startIdx = 0;
+  for (var i = 0; i < times.length; i++) {
+    var t = new Date(times[i]);
+    if (t.getDate() === new Date().getDate() && t.getHours() === nowHour) { startIdx = i; break; }
+  }
+  var data = [];
+  for (var i = startIdx; i < Math.min(startIdx + 25, levels.length); i++) {
+    if (levels[i] !== null) {
+      data.push({ hour: new Date(times[i]).getHours(), level: levels[i], idx: i - startIdx });
+    }
+  }
+  if (data.length === 0) {
+    document.getElementById('tideLoading').textContent = '潮汐データなし';
+    return;
+  }
+
+  var minL = Infinity, maxL = -Infinity;
+  data.forEach(function(d) { if (d.level < minL) minL = d.level; if (d.level > maxL) maxL = d.level; });
+  var range = maxL - minL || 1;
+  var pad = { top: 30, bottom: 40, left: 45, right: 15 };
+  var gW = W - pad.left - pad.right;
+  var gH = H - pad.top - pad.bottom;
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid
+  ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1;
+  for (var i = 0; i <= 4; i++) {
+    var y = pad.top + (gH / 4) * i;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+    ctx.fillStyle = '#9ca3af'; ctx.font = '11px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText((maxL - (range / 4) * i).toFixed(2) + 'm', pad.left - 4, y + 4);
+  }
+
+  // X labels
+  ctx.fillStyle = '#6b7280'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+  for (var i = 0; i < data.length; i += 3) {
+    var x = pad.left + (data[i].idx / (data.length - 1)) * gW;
+    ctx.fillText(data[i].hour + '時', x, H - pad.bottom + 18);
+  }
+
+  // Curve
+  ctx.strokeStyle = '#1976d2'; ctx.lineWidth = 3; ctx.beginPath();
+  for (var i = 0; i < data.length; i++) {
+    var x = pad.left + (data[i].idx / (data.length - 1)) * gW;
+    var y = pad.top + gH - ((data[i].level - minL) / range) * gH;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Fill
+  ctx.lineTo(pad.left + ((data.length - 1) / (data.length - 1)) * gW, H - pad.bottom);
+  ctx.lineTo(pad.left, H - pad.bottom); ctx.closePath();
+  ctx.fillStyle = 'rgba(25, 118, 210, 0.1)'; ctx.fill();
+
+  // Peaks/troughs
+  var events = [];
+  for (var i = 1; i < data.length - 1; i++) {
+    if (data[i].level > data[i-1].level && data[i].level > data[i+1].level)
+      events.push({ type: '満潮', hour: data[i].hour, level: data[i].level, idx: data[i].idx });
+    if (data[i].level < data[i-1].level && data[i].level < data[i+1].level)
+      events.push({ type: '干潮', hour: data[i].hour, level: data[i].level, idx: data[i].idx });
+  }
+
+  events.forEach(function(e) {
+    var x = pad.left + (e.idx / (data.length - 1)) * gW;
+    var y = pad.top + gH - ((e.level - minL) / range) * gH;
+    ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = e.type === '満潮' ? '#1565c0' : '#e65100'; ctx.fill();
+    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(e.type, x, y - 12);
+    ctx.font = '11px sans-serif';
+    ctx.fillText(e.hour + ':00', x, y + (e.type === '満潮' ? -24 : 20));
+  });
+
+  // Now line
+  ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(pad.left, pad.top); ctx.lineTo(pad.left, H - pad.bottom); ctx.stroke();
+  ctx.setLineDash([]); ctx.fillStyle = '#ef4444'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('現在', pad.left + 3, pad.top + 12);
+
+  // Event list
+  var evDiv = document.getElementById('tideEvents');
+  evDiv.innerHTML = '';
+  events.forEach(function(e) {
+    var cls = e.type === '満潮' ? 'tide-high' : 'tide-low';
+    evDiv.innerHTML += '<div class="tide-event ' + cls + '">' + e.type + ' ' + e.hour + ':00 (' + e.level.toFixed(2) + 'm)</div>';
+  });
+
+  document.getElementById('tideLoading').style.display = 'none';
+  document.getElementById('tideContent').style.display = '';
+}
+
+// Initial load
+loadAll(PORTS[currentPort]);
+</script>
+</body>
+</html>
