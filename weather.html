@@ -598,7 +598,7 @@ function drawTideGraph(times, levels) {
   var minL = Infinity, maxL = -Infinity;
   data.forEach(function(d) { if (d.level < minL) minL = d.level; if (d.level > maxL) maxL = d.level; });
   var range = maxL - minL || 1;
-  var pad = { top: 30, bottom: 40, left: 45, right: 15 };
+  var pad = { top: 35, bottom: 40, left: 55, right: 15 };
   var gW = W - pad.left - pad.right;
   var gH = H - pad.top - pad.bottom;
 
@@ -647,12 +647,36 @@ function drawTideGraph(times, levels) {
   events.forEach(function(e) {
     var x = pad.left + (e.idx / (data.length - 1)) * gW;
     var y = pad.top + gH - ((e.level - minL) / range) * gH;
+    // Dot
     ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2);
     ctx.fillStyle = e.type === '満潮' ? '#1565c0' : '#e65100'; ctx.fill();
-    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(e.type, x, y - 12);
-    ctx.font = '11px sans-serif';
-    ctx.fillText(e.hour + ':00', x, y + (e.type === '満潮' ? -24 : 20));
+    // Label: 1行にまとめる「満潮 13:00」、満潮は上・干潮は下
+    var label = e.hour + ':00';
+    var labelY, typeY;
+    if (e.type === '満潮') {
+      typeY = y - 22;
+      labelY = y - 10;
+    } else {
+      typeY = y + 14;
+      labelY = y + 26;
+    }
+    // はみ出し防止
+    if (typeY < 10) { typeY = 10; labelY = 22; }
+    if (labelY > H - 5) { labelY = H - 5; typeY = labelY - 12; }
+    // 背景
+    ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    var tw1 = ctx.measureText(e.type).width;
+    ctx.font = '10px sans-serif';
+    var tw2 = ctx.measureText(label).width;
+    var bgW = Math.max(tw1, tw2) + 8;
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillRect(x - bgW/2, typeY - 10, bgW, 28);
+    // テキスト
+    ctx.fillStyle = e.type === '満潮' ? '#1565c0' : '#e65100';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText(e.type, x, typeY);
+    ctx.font = '10px sans-serif';
+    ctx.fillText(label, x, labelY);
   });
 
   // Now line
