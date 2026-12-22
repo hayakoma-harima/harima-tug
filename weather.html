@@ -161,6 +161,13 @@ canvas#tideCanvas { width: 100%; height: 200px; display: block; }
   <div id="warningContent" style="display:none;"></div>
 </div>
 
+<!-- JMA Forecast (4港のみ) -->
+<div class="card" id="jmaCard" style="display:none;">
+  <div class="card-title">🌤 天気予報（気象庁）</div>
+  <div class="loading" id="jmaLoading">読み込み中...</div>
+  <div id="jmaContent" style="display:none;"></div>
+</div>
+
 <!-- Current Weather -->
 <div class="card" id="weatherCard">
   <div class="card-title" id="portName">📍 東播磨港の天気</div>
@@ -230,6 +237,13 @@ canvas#tideCanvas { width: 100%; height: 200px; display: block; }
   <div id="akashiRealContent" style="display:none;"></div>
 </div>
 
+<!-- 備讃瀬戸 潮流（海保リアルタイム） -->
+<div class="card">
+  <div class="card-title">🔄 備讃瀬戸 潮流（海上保安庁）</div>
+  <div class="loading" id="bisanRealLoading">読み込み中...</div>
+  <div id="bisanRealContent" style="display:none;"></div>
+</div>
+
 <!-- Marine / Wave -->
 <div class="card">
   <div class="card-title">🌊 海況（波高・うねり）</div>
@@ -240,9 +254,10 @@ canvas#tideCanvas { width: 100%; height: 200px; display: block; }
 </div>
 
 <div class="source-note">
-  天気: Open-Meteo.com (CC BY 4.0) | 注意報: 気象庁<br>
-  潮汐・各港潮流: Open-Meteo海洋モデル（概算・約8km格子）<br>
-  明石海峡潮流: <a href="https://www6.kaiho.mlit.go.jp/osakawan/currenttide.html" target="_blank" style="color:#1976d2;">大阪湾海上交通センター（海上保安庁）</a>
+  天気予報（4港）: 気象庁 | 現況・時間予報（検索港）: Open-Meteo.com (CC BY 4.0) | 注意報: 気象庁<br>
+  潮汐・海況: Open-Meteo海洋モデル（概算・約8km格子）<br>
+  明石海峡潮流: <a href="https://www6.kaiho.mlit.go.jp/osakawan/currenttide.html" target="_blank" style="color:#1976d2;">大阪湾海上交通センター</a> |
+  備讃瀬戸潮流: <a href="https://www6.kaiho.mlit.go.jp/bisan/currenttide.html" target="_blank" style="color:#1976d2;">備讃瀬戸海上交通センター</a>（海上保安庁）
 </div>
 
 <script>
@@ -407,6 +422,173 @@ function loadAll(port) {
   loadWeather(port);
   loadMarine(port);
   loadAkashiReal();
+  loadBisanReal();
+  loadJmaForecast(port);
+}
+
+// ===== JMA Forecast (気象庁 天気予報) =====
+// JMA天気コード → 絵文字
+function jmaWeatherEmoji(code) {
+  var c = parseInt(code, 10);
+  if (c >= 100 && c < 200) {
+    if (c === 100) return '☀️';
+    if (c <= 105 || c === 110 || c === 111) return '🌤';
+    return '🌦️';
+  }
+  if (c >= 200 && c < 300) {
+    if (c === 200) return '☁️';
+    if (c <= 203 || c === 210 || c === 211) return '⛅';
+    return '🌦️';
+  }
+  if (c >= 300 && c < 400) return '🌧️';
+  if (c >= 400) return '🌨️';
+  return '☁️';
+}
+
+function loadJmaForecast(port) {
+  var card = document.getElementById('jmaCard');
+  var loading = document.getElementById('jmaLoading');
+  var content = document.getElementById('jmaContent');
+
+  // JMA予報区コードがない港（検索港）は非表示
+  if (!port.jmaPref || !port.jmaArea) {
+    card.style.display = 'none';
+    return;
+  }
+
+  card.style.display = '';
+  loading.style.display = '';
+  content.style.display = 'none';
+
+  // GAS経由で気象庁データを取得（直接fetchだとCORSでブロックされる）
+  var url = CURRENT_GAS_URL + '?mode=forecast&pref=' + port.jmaPref;
+
+  fetch(url)
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      var ts0 = data[0].timeSeries;
+      var html = '';
+
+      // --- 天気・風 ---
+      var wxSeries = ts0[0];
+      var matchArea = null;
+      for (var i = 0; i < wxSeries.areas.length; i++) {
+        var aName = wxSeries.areas[i].area.name;
+        if (aName.indexOf(port.jmaArea) >= 0 || port.jmaArea.indexOf(aName) >= 0) {
+          matchArea = wxSeries.areas[i];
+          break;
+        }
+      }
+
+      if (matchArea) {
+        var times = wxSeries.timeDefines;
+        html += '<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">';
+        for (var i = 0; i < Math.min(times.length, 2); i++) {
+          var t = new Date(times[i]);
+          var dayLabel = (i === 0) ? '今日' : '明日';
+          var month = t.getMonth() + 1;
+          var day = t.getDate();
+          var wxCode = matchArea.weatherCodes ? matchArea.weatherCodes[i] : '';
+          var wxText = matchArea.weathers ? matchArea.weathers[i] : '';
+          var windText = matchArea.winds ? matchArea.winds[i] : '';
+          // 天気テキストから全角スペース連続を整理
+          wxText = wxText.replace(/\s+/g, ' ').trim();
+          windText = windText.replace(/\s+/g, ' ').trim();
+
+          html += '<div style="background:#f0f7ff; border-radius:10px; padding:14px; text-align:center;">';
+          html += '<div style="font-size:13px; color:#6b7280; font-weight:600;">' + dayLabel + '（' + month + '/' + day + '）</div>';
+          html += '<div style="font-size:36px; margin:6px 0;">' + jmaWeatherEmoji(wxCode) + '</div>';
+          html += '<div style="font-size:15px; font-weight:600; color:#1a2a3a;">' + wxText + '</div>';
+          if (windText) html += '<div style="font-size:13px; color:#6b7280; margin-top:4px;">🌬 ' + windText + '</div>';
+          html += '</div>';
+        }
+        html += '</div>';
+      }
+
+      // --- 降水確率 ---
+      if (ts0.length > 1) {
+        var popSeries = ts0[1];
+        var popArea = null;
+        for (var i = 0; i < popSeries.areas.length; i++) {
+          var aName = popSeries.areas[i].area.name;
+          if (aName.indexOf(port.jmaArea) >= 0 || port.jmaArea.indexOf(aName) >= 0) {
+            popArea = popSeries.areas[i];
+            break;
+          }
+        }
+        if (popArea && popArea.pops) {
+          html += '<div style="margin-top:12px;">';
+          html += '<div style="font-size:13px; font-weight:600; color:#6b7280; margin-bottom:6px;">☔ 降水確率</div>';
+          html += '<div style="display:flex; gap:4px; flex-wrap:wrap;">';
+          var popTimes = popSeries.timeDefines;
+          for (var i = 0; i < popArea.pops.length; i++) {
+            var pt = new Date(popTimes[i]);
+            var pLabel = pt.getHours() + '〜';
+            if (i + 1 < popTimes.length) {
+              var pt2 = new Date(popTimes[i + 1]);
+              pLabel += pt2.getHours() + '時';
+            } else {
+              pLabel += '時';
+            }
+            var popVal = popArea.pops[i];
+            var popColor = parseInt(popVal) >= 50 ? '#1565c0' : '#6b7280';
+            var popBg = parseInt(popVal) >= 50 ? '#e3f2fd' : '#f8fafc';
+            html += '<div style="background:' + popBg + '; border-radius:8px; padding:8px 10px; text-align:center; flex:1; min-width:60px;">';
+            html += '<div style="font-size:11px; color:#9ca3af;">' + pLabel + '</div>';
+            html += '<div style="font-size:18px; font-weight:700; color:' + popColor + ';">' + popVal + '%</div>';
+            html += '</div>';
+          }
+          html += '</div>';
+          html += '</div>';
+        }
+      }
+
+      // --- 気温 ---
+      if (ts0.length > 2) {
+        var tempSeries = ts0[2];
+        if (tempSeries.areas && tempSeries.areas.length > 0) {
+          // 気温は観測地点名で返ってくるので、最初の地点を使う
+          var tempArea = tempSeries.areas[0];
+          if (tempArea.temps && tempArea.temps.length > 0) {
+            html += '<div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">';
+            var tempLabels = ['最低', '最高', '明日最低', '明日最高'];
+            var tempColors = ['#1565c0', '#e65100', '#1565c0', '#e65100'];
+            var tempBgs = ['#e3f2fd', '#fff3e0', '#e3f2fd', '#fff3e0'];
+            for (var i = 0; i < Math.min(tempArea.temps.length, 4); i++) {
+              if (tempArea.temps[i] === '') continue;
+              html += '<div style="background:' + tempBgs[i] + '; border-radius:8px; padding:10px 14px; text-align:center; flex:1; min-width:60px;">';
+              html += '<div style="font-size:11px; color:#9ca3af;">🌡 ' + tempLabels[i] + '</div>';
+              html += '<div style="font-size:22px; font-weight:700; color:' + tempColors[i] + ';">' + tempArea.temps[i] + '°</div>';
+              html += '</div>';
+            }
+            html += '</div>';
+          }
+        }
+      }
+
+      // 更新時刻
+      var reportTime = data[0].reportDatetime;
+      if (reportTime) {
+        var rt = new Date(reportTime);
+        html += '<div style="text-align:right; font-size:11px; color:#9ca3af; margin-top:8px;">';
+        html += '気象庁発表 ' + rt.getHours() + ':' + ('0' + rt.getMinutes()).slice(-2);
+        html += '</div>';
+      }
+
+      content.innerHTML = html;
+      loading.style.display = 'none';
+      content.style.display = '';
+    })
+    .catch(function(e) {
+      // CORSでブロックされた場合など
+      content.innerHTML =
+        '<div style="text-align:center;color:#6b7280;padding:10px;font-size:13px;">' +
+          '気象庁の予報データを取得できませんでした<br>' +
+          '<a href="https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=' + port.jmaPref + '" target="_blank" style="color:#1976d2;">気象庁で確認</a>' +
+        '</div>';
+      loading.style.display = 'none';
+      content.style.display = '';
+    });
 }
 
 // ===== Warnings (JMA) =====
@@ -645,70 +827,85 @@ function loadMarine(port) {
     });
 }
 
+// ===== 海保リアルタイム潮流 共通描画関数 =====
+function renderKaihoCurrentData(result, containerId, loadingId, sourceUrl) {
+  var container = document.getElementById(containerId);
+  container.innerHTML = '';
+
+  if (!result.success || !result.data || result.data.length === 0) {
+    container.innerHTML =
+      '<div style="text-align:center;color:#6b7280;padding:10px;">' +
+        '潮流データの取得に失敗しました<br>' +
+        '<a href="' + sourceUrl + '" target="_blank" style="color:#1976d2;font-size:13px;">海保サイトで確認</a>' +
+      '</div>';
+    document.getElementById(loadingId).style.display = 'none';
+    container.style.display = '';
+    return;
+  }
+
+  var html = '';
+
+  // 観測地点ごとに表示（明石海峡は1地点、備讃瀬戸は4地点）
+  for (var di = 0; di < result.data.length; di++) {
+    var d = result.data[di];
+    var dirDeg = dirTextToDeg(d.direction);
+
+    // 複数地点ある場合は地点名を表示
+    if (result.data.length > 1) {
+      html += '<div style="font-size:14px;font-weight:700;color:#0d47a1;margin-bottom:6px;' + (di > 0 ? 'margin-top:16px;padding-top:12px;border-top:1px solid #e5e7eb;' : '') + '">' +
+        '📍 ' + d.point + '</div>';
+    }
+
+    // メインの潮流表示
+    html += '<div class="current-flow">';
+    html += '<div class="current-arrow-box" style="background:#e3f2fd;">';
+    html += '<span style="transform:rotate(' + dirDeg + 'deg);display:inline-block;">➤</span>';
+    html += '</div>';
+    html += '<div class="current-detail-box">';
+    html += '<div><span class="big-val" style="color:#0d47a1;">' + d.speed + '</span> <span class="big-unit">ノット</span></div>';
+    html += '<div class="sub-info">流向: ' + d.direction + '</div>';
+    if (d.trend) html += '<div class="sub-info">傾向: ' + d.trend + '</div>';
+    html += '</div>';
+    html += '</div>';
+
+    // 次回情報
+    html += '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">';
+    if (d.nextStrongest) {
+      html += '<div class="current-item" style="background:#e3f2fd;">';
+      html += '<div class="current-label">次回最強潮流</div>';
+      html += '<div style="font-size:15px;font-weight:600;color:#0d47a1;">' + d.nextStrongest + '</div>';
+      html += '</div>';
+    }
+    if (d.nextSlack) {
+      html += '<div class="current-item" style="background:#fef3c7;">';
+      html += '<div class="current-label">次回転流</div>';
+      html += '<div style="font-size:18px;font-weight:700;color:#92400e;">' + d.nextSlack + '</div>';
+      html += '</div>';
+    }
+    html += '</div>';
+  }
+
+  // 更新時刻とソース
+  html += '<div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; padding-top:10px; border-top:1px solid #e5e7eb; font-size:12px; color:#9ca3af;">';
+  if (result.updateTime) html += '<span>更新: ' + result.updateTime + '</span>';
+  html += '<a href="' + sourceUrl + '" target="_blank" style="color:#1976d2;">🔗 海保サイト</a>';
+  html += '</div>';
+
+  container.innerHTML = html;
+  document.getElementById(loadingId).style.display = 'none';
+  container.style.display = '';
+}
+
 // ===== 明石海峡 潮流（海保リアルタイム） =====
 function loadAkashiReal() {
   document.getElementById('akashiRealLoading').style.display = '';
   document.getElementById('akashiRealContent').style.display = 'none';
 
-  fetch(CURRENT_GAS_URL)
+  fetch(CURRENT_GAS_URL + '?area=akashi')
     .then(function(r) { return r.json(); })
     .then(function(result) {
-      var container = document.getElementById('akashiRealContent');
-      container.innerHTML = '';
-
-      if (!result.success || !result.data || result.data.length === 0) {
-        container.innerHTML =
-          '<div style="text-align:center;color:#6b7280;padding:10px;">' +
-            '潮流データの取得に失敗しました<br>' +
-            '<a href="' + (result.sourceUrl || 'https://www6.kaiho.mlit.go.jp/osakawan/currenttide.html') + '" target="_blank" style="color:#1976d2;font-size:13px;">海保サイトで確認</a>' +
-          '</div>';
-        document.getElementById('akashiRealLoading').style.display = 'none';
-        container.style.display = '';
-        return;
-      }
-
-      var d = result.data[0];
-      // 流向から矢印の角度を計算
-      var dirDeg = dirTextToDeg(d.direction);
-
-      var html = '';
-      // メインの潮流表示
-      html += '<div class="current-flow">';
-      html += '<div class="current-arrow-box" style="background:#e3f2fd;">';
-      html += '<span style="transform:rotate(' + dirDeg + 'deg);display:inline-block;">➤</span>';
-      html += '</div>';
-      html += '<div class="current-detail-box">';
-      html += '<div><span class="big-val" style="color:#0d47a1;">' + d.speed + '</span> <span class="big-unit">ノット</span></div>';
-      html += '<div class="sub-info">流向: ' + d.direction + '</div>';
-      if (d.trend) html += '<div class="sub-info">傾向: ' + d.trend + '</div>';
-      html += '</div>';
-      html += '</div>';
-
-      // 次回情報
-      html += '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">';
-      if (d.nextStrongest) {
-        html += '<div class="current-item" style="background:#e3f2fd;">';
-        html += '<div class="current-label">次回最強潮流</div>';
-        html += '<div style="font-size:15px;font-weight:600;color:#0d47a1;">' + d.nextStrongest + '</div>';
-        html += '</div>';
-      }
-      if (d.nextSlack) {
-        html += '<div class="current-item" style="background:#fef3c7;">';
-        html += '<div class="current-label">次回転流</div>';
-        html += '<div style="font-size:18px;font-weight:700;color:#92400e;">' + d.nextSlack + '</div>';
-        html += '</div>';
-      }
-      html += '</div>';
-
-      // 更新時刻とソース
-      html += '<div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; padding-top:10px; border-top:1px solid #e5e7eb; font-size:12px; color:#9ca3af;">';
-      if (result.updateTime) html += '<span>更新: ' + result.updateTime + '</span>';
-      html += '<a href="https://www6.kaiho.mlit.go.jp/osakawan/currenttide.html" target="_blank" style="color:#1976d2;">🔗 海保サイト</a>';
-      html += '</div>';
-
-      container.innerHTML = html;
-      document.getElementById('akashiRealLoading').style.display = 'none';
-      container.style.display = '';
+      renderKaihoCurrentData(result, 'akashiRealContent', 'akashiRealLoading',
+        'https://www6.kaiho.mlit.go.jp/osakawan/currenttide.html');
     })
     .catch(function() {
       var container = document.getElementById('akashiRealContent');
@@ -718,6 +915,29 @@ function loadAkashiReal() {
           '<a href="https://www6.kaiho.mlit.go.jp/osakawan/currenttide.html" target="_blank" style="color:#1976d2;font-size:13px;">海保サイトで確認</a>' +
         '</div>';
       document.getElementById('akashiRealLoading').style.display = 'none';
+      container.style.display = '';
+    });
+}
+
+// ===== 備讃瀬戸 潮流（海保リアルタイム） =====
+function loadBisanReal() {
+  document.getElementById('bisanRealLoading').style.display = '';
+  document.getElementById('bisanRealContent').style.display = 'none';
+
+  fetch(CURRENT_GAS_URL + '?area=bisan')
+    .then(function(r) { return r.json(); })
+    .then(function(result) {
+      renderKaihoCurrentData(result, 'bisanRealContent', 'bisanRealLoading',
+        'https://www6.kaiho.mlit.go.jp/bisan/currenttide.html');
+    })
+    .catch(function() {
+      var container = document.getElementById('bisanRealContent');
+      container.innerHTML =
+        '<div style="text-align:center;color:#6b7280;padding:10px;">' +
+          '潮流データの取得に失敗しました<br>' +
+          '<a href="https://www6.kaiho.mlit.go.jp/bisan/currenttide.html" target="_blank" style="color:#1976d2;font-size:13px;">海保サイトで確認</a>' +
+        '</div>';
+      document.getElementById('bisanRealLoading').style.display = 'none';
       container.style.display = '';
     });
 }
