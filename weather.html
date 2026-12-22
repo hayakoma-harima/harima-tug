@@ -223,6 +223,30 @@ canvas#tideCanvas { width: 100%; height: 200px; display: block; }
   </div>
 </div>
 
+<!-- Akashi Strait Current -->
+<div class="card">
+  <div class="card-title">🔄 明石海峡 潮流</div>
+  <div class="loading" id="akashiCurrentLoading">読み込み中...</div>
+  <div id="akashiCurrentContent" style="display:none;">
+    <div class="current-flow" id="akashiCurrentNow"></div>
+    <div class="current-hourly-scroll" id="akashiCurrentHourlyWrap" style="display:none;">
+      <div class="current-hourly-row" id="akashiCurrentHourlyRow"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Bisan Seto Current -->
+<div class="card">
+  <div class="card-title">🔄 備讃瀬戸 潮流</div>
+  <div class="loading" id="bisanCurrentLoading">読み込み中...</div>
+  <div id="bisanCurrentContent" style="display:none;">
+    <div class="current-flow" id="bisanCurrentNow"></div>
+    <div class="current-hourly-scroll" id="bisanCurrentHourlyWrap" style="display:none;">
+      <div class="current-hourly-row" id="bisanCurrentHourlyRow"></div>
+    </div>
+  </div>
+</div>
+
 <!-- Marine / Wave -->
 <div class="card">
   <div class="card-title">🌊 海況（波高・うねり）</div>
@@ -243,6 +267,11 @@ var PORTS = {
   shikama:       { name: '姫路港（飾磨）', lat: 34.7867, lon: 134.6539, jmaPref: '280000', jmaArea: '播磨南西部' },
   hirohata:      { name: '広畑港', lat: 34.7817, lon: 134.6228, jmaPref: '280000', jmaArea: '播磨南西部' },
   mizushima:     { name: '水島港', lat: 34.4906, lon: 133.7356, jmaPref: '330000', jmaArea: '倉敷' }
+};
+
+var STRAITS = {
+  akashi: { name: '明石海峡', lat: 34.6200, lon: 135.0200 },
+  bisan:  { name: '備讃瀬戸', lat: 34.3900, lon: 133.8200 }
 };
 
 var currentPort = 'higashiharima';
@@ -324,11 +353,91 @@ document.getElementById('customPort').addEventListener('keydown', function(e) {
   if (e.key === 'Enter') searchPort();
 });
 
+// ===== Strait tidal current (明石海峡・備讃瀬戸) =====
+function loadStraitCurrent(strait, prefix) {
+  document.getElementById(prefix + 'CurrentLoading').style.display = '';
+  document.getElementById(prefix + 'CurrentContent').style.display = 'none';
+
+  var url = 'https://marine-api.open-meteo.com/v1/marine?latitude=' + strait.lat +
+    '&longitude=' + strait.lon +
+    '&hourly=ocean_current_velocity,ocean_current_direction' +
+    '&timezone=Asia/Tokyo&forecast_days=2';
+
+  fetch(url)
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      var h = data.hourly;
+      if (!h || !h.ocean_current_velocity) {
+        document.getElementById(prefix + 'CurrentLoading').textContent = 'この地点の潮流データはありません';
+        return;
+      }
+
+      var nowHour = new Date().getHours();
+      var startIdx = 0;
+      for (var i = 0; i < h.time.length; i++) {
+        var t = new Date(h.time[i]);
+        if (t.getDate() === new Date().getDate() && t.getHours() === nowHour) { startIdx = i; break; }
+      }
+
+      var curVel = h.ocean_current_velocity;
+      var curDir = h.ocean_current_direction;
+      var nowDiv = document.getElementById(prefix + 'CurrentNow');
+      nowDiv.innerHTML = '';
+
+      if (curVel[startIdx] !== null) {
+        var vel = curVel[startIdx];
+        var dir = curDir ? curDir[startIdx] : null;
+        var velKn = vel * 1.94384;
+
+        nowDiv.innerHTML =
+          '<div class="current-arrow-box">' +
+            '<span style="transform:rotate(' + (dir || 0) + 'deg);display:inline-block;">➤</span>' +
+          '</div>' +
+          '<div class="current-detail-box">' +
+            '<div><span class="big-val">' + velKn.toFixed(1) + '</span> <span class="big-unit">ノット</span>' +
+            '<span style="font-size:14px;color:#6b7280;margin-left:8px;">(' + vel.toFixed(2) + ' m/s)</span></div>' +
+            '<div class="sub-info">流向: ' + (dir !== null ? windDirText(dir) + '（' + Math.round(dir) + '°）' : '---') + '</div>' +
+          '</div>';
+
+        // 24時間タイムライン
+        var cRow = document.getElementById(prefix + 'CurrentHourlyRow');
+        cRow.innerHTML = '';
+        for (var i = startIdx; i < Math.min(startIdx + 24, curVel.length); i++) {
+          if (curVel[i] === null) continue;
+          var t = new Date(h.time[i]);
+          var isNow = (i === startIdx);
+          var vKn = curVel[i] * 1.94384;
+          var d = curDir ? curDir[i] : 0;
+          var div = document.createElement('div');
+          div.className = 'current-hourly-item' + (isNow ? ' now' : '');
+          div.innerHTML =
+            '<div class="ch-time">' + (isNow ? '今' : t.getHours() + '時') + '</div>' +
+            '<div class="ch-arrow" style="transform:rotate(' + (d || 0) + 'deg);">➤</div>' +
+            '<div class="ch-speed">' + vKn.toFixed(1) + 'kn</div>';
+          cRow.appendChild(div);
+        }
+        document.getElementById(prefix + 'CurrentHourlyWrap').style.display = '';
+      } else {
+        nowDiv.innerHTML =
+          '<div style="width:100%;text-align:center;color:#6b7280;padding:10px;">潮流データを取得できません</div>';
+        document.getElementById(prefix + 'CurrentHourlyWrap').style.display = 'none';
+      }
+
+      document.getElementById(prefix + 'CurrentLoading').style.display = 'none';
+      document.getElementById(prefix + 'CurrentContent').style.display = '';
+    })
+    .catch(function() {
+      document.getElementById(prefix + 'CurrentLoading').textContent = '取得に失敗しました';
+    });
+}
+
 function loadAll(port) {
   document.getElementById('portName').textContent = '📍 ' + port.name + 'の天気';
   loadWarnings(port);
   loadWeather(port);
   loadMarine(port);
+  loadStraitCurrent(STRAITS.akashi, 'akashi');
+  loadStraitCurrent(STRAITS.bisan, 'bisan');
 }
 
 // ===== Warnings (JMA) =====
