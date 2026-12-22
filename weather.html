@@ -150,7 +150,7 @@ canvas#tideCanvas { width: 100%; height: 200px; display: block; }
 </div>
 
 <div class="custom-search">
-  <input type="text" id="customPort" placeholder="全国の港名で検索（例：横浜）">
+  <input type="text" id="customPort" placeholder="港名で検索（例：丸亀、神戸、横浜）">
   <button onclick="searchPort()">検索</button>
 </div>
 
@@ -274,6 +274,48 @@ var STRAITS = {
   bisan:  { name: '備讃瀬戸', lat: 34.3900, lon: 133.8200 }
 };
 
+// 主要港の海側座標辞書（検索で使う）
+var PORT_DICT = {
+  '丸亀': { name: '丸亀港', lat: 34.2900, lon: 133.7900, jmaPref: '370000', jmaArea: '' },
+  '丸亀港': { name: '丸亀港', lat: 34.2900, lon: 133.7900, jmaPref: '370000', jmaArea: '' },
+  '坂出': { name: '坂出港', lat: 34.3200, lon: 133.8600, jmaPref: '370000', jmaArea: '' },
+  '坂出港': { name: '坂出港', lat: 34.3200, lon: 133.8600, jmaPref: '370000', jmaArea: '' },
+  '高松': { name: '高松港', lat: 34.3550, lon: 134.0500, jmaPref: '370000', jmaArea: '' },
+  '高松港': { name: '高松港', lat: 34.3550, lon: 134.0500, jmaPref: '370000', jmaArea: '' },
+  '神戸': { name: '神戸港', lat: 34.6600, lon: 135.2000, jmaPref: '280000', jmaArea: '阪神' },
+  '神戸港': { name: '神戸港', lat: 34.6600, lon: 135.2000, jmaPref: '280000', jmaArea: '阪神' },
+  '大阪': { name: '大阪港', lat: 34.6350, lon: 135.4200, jmaPref: '270000', jmaArea: '' },
+  '大阪港': { name: '大阪港', lat: 34.6350, lon: 135.4200, jmaPref: '270000', jmaArea: '' },
+  '横浜': { name: '横浜港', lat: 35.4400, lon: 139.6500, jmaPref: '140000', jmaArea: '' },
+  '横浜港': { name: '横浜港', lat: 35.4400, lon: 139.6500, jmaPref: '140000', jmaArea: '' },
+  '名古屋': { name: '名古屋港', lat: 35.0600, lon: 136.8800, jmaPref: '230000', jmaArea: '' },
+  '名古屋港': { name: '名古屋港', lat: 35.0600, lon: 136.8800, jmaPref: '230000', jmaArea: '' },
+  '福山': { name: '福山港', lat: 34.4300, lon: 133.3900, jmaPref: '340000', jmaArea: '' },
+  '福山港': { name: '福山港', lat: 34.4300, lon: 133.3900, jmaPref: '340000', jmaArea: '' },
+  '呉': { name: '呉港', lat: 34.2300, lon: 132.5600, jmaPref: '340000', jmaArea: '' },
+  '呉港': { name: '呉港', lat: 34.2300, lon: 132.5600, jmaPref: '340000', jmaArea: '' },
+  '徳島': { name: '徳島港', lat: 34.0500, lon: 134.5900, jmaPref: '360000', jmaArea: '' },
+  '徳島港': { name: '徳島港', lat: 34.0500, lon: 134.5900, jmaPref: '360000', jmaArea: '' },
+  '小松島': { name: '小松島港', lat: 34.0000, lon: 134.5900, jmaPref: '360000', jmaArea: '' },
+  '小松島港': { name: '小松島港', lat: 34.0000, lon: 134.5900, jmaPref: '360000', jmaArea: '' },
+  '相生': { name: '相生港', lat: 34.7900, lon: 134.4700, jmaPref: '280000', jmaArea: '播磨南西部' },
+  '相生港': { name: '相生港', lat: 34.7900, lon: 134.4700, jmaPref: '280000', jmaArea: '播磨南西部' },
+  '日生': { name: '日生港', lat: 34.7200, lon: 134.2600, jmaPref: '330000', jmaArea: '' },
+  '日生港': { name: '日生港', lat: 34.7200, lon: 134.2600, jmaPref: '330000', jmaArea: '' },
+  '宇野': { name: '宇野港', lat: 34.4800, lon: 133.9500, jmaPref: '330000', jmaArea: '' },
+  '宇野港': { name: '宇野港', lat: 34.4800, lon: 133.9500, jmaPref: '330000', jmaArea: '' },
+  '多度津': { name: '多度津港', lat: 34.2700, lon: 133.7500, jmaPref: '370000', jmaArea: '' },
+  '多度津港': { name: '多度津港', lat: 34.2700, lon: 133.7500, jmaPref: '370000', jmaArea: '' },
+  '東京': { name: '東京港', lat: 35.6200, lon: 139.7700, jmaPref: '130000', jmaArea: '' },
+  '東京港': { name: '東京港', lat: 35.6200, lon: 139.7700, jmaPref: '130000', jmaArea: '' },
+  '博多': { name: '博多港', lat: 33.6100, lon: 130.3900, jmaPref: '400000', jmaArea: '' },
+  '博多港': { name: '博多港', lat: 33.6100, lon: 130.3900, jmaPref: '400000', jmaArea: '' },
+  '北九州': { name: '北九州港', lat: 33.9400, lon: 130.9300, jmaPref: '400000', jmaArea: '' },
+  '北九州港': { name: '北九州港', lat: 33.9400, lon: 130.9300, jmaPref: '400000', jmaArea: '' },
+  '下関': { name: '下関港', lat: 33.9500, lon: 130.9400, jmaPref: '350000', jmaArea: '' },
+  '下関港': { name: '下関港', lat: 33.9500, lon: 130.9400, jmaPref: '350000', jmaArea: '' }
+};
+
 var currentPort = 'higashiharima';
 
 // GAS Web App URL（注意報取得用） ※デプロイ後にURLを貼り替える
@@ -326,20 +368,44 @@ document.querySelectorAll('.port-btn').forEach(function(btn) {
 function searchPort() {
   var q = document.getElementById('customPort').value.trim();
   if (!q) return;
-  fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=1&language=ja&country_code=JP')
+
+  // まず辞書から探す（「丸亀」「丸亀港」どちらでもヒット）
+  if (PORT_DICT[q]) {
+    document.querySelectorAll('.port-btn').forEach(function(b) { b.classList.remove('active'); });
+    loadAll(PORT_DICT[q]);
+    return;
+  }
+  // 「港」をつけて辞書を再チェック
+  if (PORT_DICT[q + '港']) {
+    document.querySelectorAll('.port-btn').forEach(function(b) { b.classList.remove('active'); });
+    loadAll(PORT_DICT[q + '港']);
+    return;
+  }
+
+  // 辞書にない場合はAPI検索（複数候補から沿岸部を優先）
+  var searchQ = q.indexOf('港') >= 0 ? q : q + '港';
+  fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(searchQ) + '&count=5&language=ja&country_code=JP')
     .then(function(r) { return r.json(); })
     .then(function(data) {
       if (data.results && data.results.length > 0) {
         var r = data.results[0];
         document.querySelectorAll('.port-btn').forEach(function(b) { b.classList.remove('active'); });
-        // Rough prefecture mapping by longitude/latitude
-        var prefCode = '280000'; // default Hyogo
-        if (r.longitude < 134.0) prefCode = '330000'; // Okayama
-        loadAll({ name: r.name, lat: r.latitude, lon: r.longitude, jmaPref: prefCode, jmaArea: '' });
+        loadAll({ name: r.name, lat: r.latitude, lon: r.longitude, jmaPref: '', jmaArea: '' });
       } else {
-        document.getElementById('warningContent').innerHTML = '<div class="warning-error">場所が見つかりませんでした</div>';
-        document.getElementById('warningContent').style.display = '';
-        document.getElementById('warningLoading').style.display = 'none';
+        // 「港」なしでもう一度試す
+        fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=5&language=ja&country_code=JP')
+          .then(function(r) { return r.json(); })
+          .then(function(data2) {
+            if (data2.results && data2.results.length > 0) {
+              var r = data2.results[0];
+              document.querySelectorAll('.port-btn').forEach(function(b) { b.classList.remove('active'); });
+              loadAll({ name: r.name, lat: r.latitude, lon: r.longitude, jmaPref: '', jmaArea: '' });
+            } else {
+              document.getElementById('warningContent').innerHTML = '<div class="warning-error">場所が見つかりませんでした</div>';
+              document.getElementById('warningContent').style.display = '';
+              document.getElementById('warningLoading').style.display = 'none';
+            }
+          });
       }
     })
     .catch(function() {
