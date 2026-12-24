@@ -157,23 +157,30 @@
 
   /* ===== 船カード ===== */
   .ship-card {
+    display: flex;
     background: #fff;
     border-radius: 12px;
-    padding: 14px 16px;
     margin-bottom: 10px;
     box-shadow: 0 1px 4px rgba(0,0,0,0.08);
-    border-left: 6px solid #2563eb;
+    overflow: hidden;
   }
-  .ship-card.westbound { border-left-color: #2563eb; }
-  .ship-card.eastbound { border-left-color: #16a34a; }
-  .ship-card.other-dir { border-left-color: #7c3aed; }
-  .ship-card.giant { background: #fffde7; }
+  .ship-dir {
+    flex: 0 0 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 800;
+  }
+  .ship-dir.in { background: #1450b8; color: #fff; }
+  .ship-dir.out { background: #ffc400; color: #1a1d23; }
+  .ship-body { flex: 1; min-width: 0; padding: 9px 8px 9px 10px; }
 
   .ship-row1 {
     display: flex;
     align-items: baseline;
-    gap: 10px;
-    margin-bottom: 6px;
+    gap: 4px 8px;
+    margin-bottom: 3px;
     flex-wrap: wrap;
   }
   .ship-time {
@@ -188,12 +195,12 @@
     color: #1a1d23;
     flex: 1;
     min-width: 80px;
-    word-break: break-all;
+    overflow-wrap: break-word;
   }
 
   .ship-tags {
     display: flex;
-    gap: 5px;
+    gap: 4px;
     flex-shrink: 0;
     flex-wrap: wrap;
   }
@@ -203,9 +210,7 @@
     padding: 3px 10px;
     border-radius: 6px;
   }
-  .tag-west { background: #1e40af; color: #fff; }
-  .tag-east { background: #15803d; color: #fff; }
-  .tag-other { background: #6d28d9; color: #fff; }
+  .ship-tags .tag { padding: 3px 7px; }
   .tag-giant { background: #e65100; color: #fff; }
   .tag-escort { background: #c62828; color: #fff; }
   .tag-pilot { background: #4a148c; color: #fff; }
@@ -215,7 +220,7 @@
     color: #4b5563;
     font-weight: 500;
     display: flex;
-    gap: 8px;
+    gap: 0 6px;
     flex-wrap: wrap;
     align-items: center;
     line-height: 1.6;
@@ -349,6 +354,13 @@
 <script>
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbzqLvQH0vN6gKvDM7FfTtU3OmXtRaZTJ594TCIu6P0r_M9NSsvS9mQVuucoF7z_Go53/exec';
 
+// 備讃の港の見分け方（GASの BISAN_PORT_MAP と同じ）
+var BISAN_PORTS = {
+  '水島': /水島|\bM[A-Z]|\bA[A-Z]/,
+  '玉島': /玉島|\bT[HS]\b/,
+  '坂出': /坂出/, '宇野': /宇野/, '日比': /日比/
+};
+
 // ===== ソース設定 =====
 var SOURCE_CONFIG = {
   osaka: {
@@ -362,13 +374,7 @@ var SOURCE_CONFIG = {
     ],
     sourceUrl: 'https://www6.kaiho.mlit.go.jp/osakawan/schedule/AKASHI/schedule_3.html',
     sourceText: '大阪マーチス 大型船入航予定情報 - 明石海峡航路',
-    dirTagClass: function(dir) {
-      return dir === '出港' ? 'tag-east' : 'tag-west';
-    },
-    dirLabel: function(dir) { return dir; },
-    cardClass: function(dir) {
-      return dir === '出港' ? 'eastbound' : 'westbound';
-    }
+    isIn: function(s) { return s.direction !== '出港'; }
   },
   bisan: {
     label: '備讃瀬戸航路（備讃マーチス）',
@@ -381,16 +387,11 @@ var SOURCE_CONFIG = {
     ],
     sourceUrl: 'https://www6.kaiho.mlit.go.jp/bisan/schedule/BISANHIGASHI/schedule_3.html',
     sourceText: '備讃マーチス 大型船入航予定情報 - 備讃瀬戸東航路',
-    dirTagClass: function(dir) {
-      if (dir === '東航') return 'tag-east';
-      if (dir === 'その他') return 'tag-other';
-      return 'tag-west';
-    },
-    dirLabel: function(dir) { return dir; },
-    cardClass: function(dir) {
-      if (dir === '東航') return 'eastbound';
-      if (dir === 'その他') return 'other-dir';
-      return 'westbound';
+    // 海保のデータは西航・東航なので、対象の港に向かう船を「入」、対象の港から出る船を「出」とする
+    isIn: function(s) {
+      var port = BISAN_PORTS[s.targetPort];
+      var to = port.test(s.destination || ''), from = port.test(s.origin || '');
+      return to !== from ? to : s.direction !== '東航';
     }
   }
 };
@@ -616,20 +617,16 @@ function renderShips() {
       var hasEscort = (s.escort && s.escort.indexOf('E') >= 0);
       var isPilot = (s.pilot && (s.pilot.indexOf('P') >= 0 || s.pilot.indexOf('Ｐ') >= 0));
 
-      var cardClass = 'ship-card';
-      if (isGiant) cardClass += ' giant';
-      cardClass += ' ' + cfg.cardClass(s.direction);
-
       var time = s._parsed ? s._parsed.time : '';
-      var dirTagClass = cfg.dirTagClass(s.direction);
-      var dirLabel = cfg.dirLabel(s.direction);
+      var isIn = cfg.isIn(s);
 
-      html += '<div class="' + cardClass + '">';
+      html += '<div class="ship-card">';
+      html += '<div class="ship-dir ' + (isIn ? 'in">入' : 'out">出') + '</div>';
+      html += '<div class="ship-body">';
       html += '<div class="ship-row1">';
       html += '<span class="ship-time">' + escHtml(time) + '</span>';
       html += '<span class="ship-name">' + escHtml(s.name) + '</span>';
       html += '<span class="ship-tags">';
-      html += '<span class="tag ' + dirTagClass + '">' + escHtml(dirLabel) + '</span>';
       if (isGiant) html += '<span class="tag tag-giant">巨大船</span>';
       if (hasEscort) html += '<span class="tag tag-escort">警戒船</span>';
       if (isPilot) html += '<span class="tag tag-pilot">水先</span>';
@@ -646,7 +643,7 @@ function renderShips() {
       }
       html += '</div>';
 
-      html += '</div>';
+      html += '</div></div>';
     });
   });
 

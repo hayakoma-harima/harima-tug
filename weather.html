@@ -529,7 +529,7 @@ function loadJmaForecast(port) {
               var pt2 = new Date(popTimes[i + 1]);
               pLabel += pt2.getHours() + '時';
             } else {
-              pLabel += '時';
+              pLabel += ((pt.getHours() + 6) % 24) + '時';
             }
             var popVal = popArea.pops[i];
             var popColor = parseInt(popVal) >= 50 ? '#1565c0' : '#6b7280';
