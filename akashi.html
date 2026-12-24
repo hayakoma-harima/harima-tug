@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>大型船入航予定情報 - 明石海峡航路</title>
+<title>大型船入航予定情報</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -39,6 +39,31 @@
     line-height: 1.6;
   }
   .header-meta span { color: #fff; font-weight: 600; }
+
+  /* ===== ソース切替ボタン ===== */
+  .source-toggle {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .source-btn {
+    flex: 1;
+    padding: 10px 8px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-radius: 8px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    background: transparent;
+    color: rgba(255,255,255,0.6);
+  }
+  .source-btn.active {
+    background: #fff;
+    color: #0f2b4c;
+    border-color: #fff;
+  }
 
   /* ===== フィルター ===== */
   .filters {
@@ -139,21 +164,10 @@
     box-shadow: 0 1px 4px rgba(0,0,0,0.08);
     border-left: 6px solid #2563eb;
   }
-  .ship-card.inbound {
-    border-left-color: #2563eb;
-  }
-  .ship-card.outbound {
-    border-left-color: #16a34a;
-  }
-  .ship-card.giant {
-    background: #fffde7;
-  }
-  .ship-card.giant.inbound {
-    border-left-color: #2563eb;
-  }
-  .ship-card.giant.outbound {
-    border-left-color: #16a34a;
-  }
+  .ship-card.westbound { border-left-color: #2563eb; }
+  .ship-card.eastbound { border-left-color: #16a34a; }
+  .ship-card.other-dir { border-left-color: #7c3aed; }
+  .ship-card.giant { background: #fffde7; }
 
   .ship-row1 {
     display: flex;
@@ -189,26 +203,12 @@
     padding: 3px 10px;
     border-radius: 6px;
   }
-  .tag-in {
-    background: #1e40af;
-    color: #fff;
-  }
-  .tag-out {
-    background: #15803d;
-    color: #fff;
-  }
-  .tag-giant {
-    background: #e65100;
-    color: #fff;
-  }
-  .tag-escort {
-    background: #c62828;
-    color: #fff;
-  }
-  .tag-pilot {
-    background: #4a148c;
-    color: #fff;
-  }
+  .tag-west { background: #1e40af; color: #fff; }
+  .tag-east { background: #15803d; color: #fff; }
+  .tag-other { background: #6d28d9; color: #fff; }
+  .tag-giant { background: #e65100; color: #fff; }
+  .tag-escort { background: #c62828; color: #fff; }
+  .tag-pilot { background: #4a148c; color: #fff; }
 
   .ship-row2 {
     font-size: 15px;
@@ -220,10 +220,7 @@
     align-items: center;
     line-height: 1.6;
   }
-  .ship-route {
-    color: #1a1d23;
-    font-weight: 700;
-  }
+  .ship-route { color: #1a1d23; font-weight: 700; }
 
   /* ===== 空・読み込み ===== */
   .empty, .loading {
@@ -286,29 +283,18 @@
     <a href="index.html" class="header-link">総合ページ</a>
   </div>
   <div class="header-meta">
-    明石海峡航路（大阪マーチス）<br>
+    <span id="sourceLabel">明石海峡航路（大阪マーチス）</span><br>
     更新: <span id="updateTime">---</span>　対象: <span id="period">---</span>
+  </div>
+  <div class="source-toggle">
+    <button class="source-btn active" id="toggleOsaka" onclick="switchSource('osaka')">大阪マーチス<br><small>明石海峡航路</small></button>
+    <button class="source-btn" id="toggleBisan" onclick="switchSource('bisan')">備讃マーチス<br><small>備讃瀬戸航路</small></button>
   </div>
 </div>
 
 <div class="error-bar" id="errorBar"></div>
 
-<div class="filters">
-  <div class="filter-row">
-    <div class="filter-label">港</div>
-    <button class="chip active" onclick="setPort('全部')">全部</button>
-    <button class="chip" onclick="setPort('姫路')">姫路</button>
-    <button class="chip" onclick="setPort('東播磨')">東播磨</button>
-    <button class="chip" onclick="setPort('高砂')">高砂</button>
-    <button class="chip" onclick="setPort('水島')">水島</button>
-  </div>
-  <div class="filter-row">
-    <div class="filter-label">方向</div>
-    <button class="chip active" onclick="setDir('全部')">全部</button>
-    <button class="chip" onclick="setDir('入港')">入港（西航）</button>
-    <button class="chip" onclick="setDir('出港')">出港（東航）</button>
-  </div>
-</div>
+<div class="filters" id="filtersArea"></div>
 
 <div class="legend">
   <div class="legend-title">【記号解説】</div>
@@ -325,7 +311,7 @@
 </div>
 
 <div class="source-note">
-  出典：<a href="https://www6.kaiho.mlit.go.jp/osakawan/schedule/AKASHI/schedule_3.html" target="_blank" rel="noopener">大阪マーチス 大型船入航予定情報 - 明石海峡航路</a><br>
+  出典：<a id="sourceLink" href="https://www6.kaiho.mlit.go.jp/osakawan/schedule/AKASHI/schedule_3.html" target="_blank" rel="noopener">大阪マーチス 大型船入航予定情報 - 明石海峡航路</a><br>
   30分ごとに自動取得
 </div>
 
@@ -339,9 +325,106 @@
 <script>
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbzqLvQH0vN6gKvDM7FfTtU3OmXtRaZTJ594TCIu6P0r_M9NSsvS9mQVuucoF7z_Go53/exec';
 
+// ===== ソース設定 =====
+var SOURCE_CONFIG = {
+  osaka: {
+    label: '明石海峡航路（大阪マーチス）',
+    fetchUrl: GAS_URL,
+    ports: ['全部', '姫路', '東播磨', '高砂'],
+    directions: [
+      { label: '全部', value: '全部' },
+      { label: '入港（西航）', value: '入港' },
+      { label: '出港（東航）', value: '出港' }
+    ],
+    sourceUrl: 'https://www6.kaiho.mlit.go.jp/osakawan/schedule/AKASHI/schedule_3.html',
+    sourceText: '大阪マーチス 大型船入航予定情報 - 明石海峡航路',
+    dirTagClass: function(dir) {
+      return dir === '出港' ? 'tag-east' : 'tag-west';
+    },
+    dirLabel: function(dir) { return dir; },
+    cardClass: function(dir) {
+      return dir === '出港' ? 'eastbound' : 'westbound';
+    }
+  },
+  bisan: {
+    label: '備讃瀬戸航路（備讃マーチス）',
+    fetchUrl: GAS_URL + '?mode=bisan',
+    ports: ['全部', '水島', '玉島', '坂出', '宇野', '日比'],
+    directions: [
+      { label: '全部', value: '全部' },
+      { label: '西航', value: '西航' },
+      { label: '東航', value: '東航' }
+    ],
+    sourceUrl: 'https://www6.kaiho.mlit.go.jp/bisan/schedule/BISANHIGASHI/schedule_3.html',
+    sourceText: '備讃マーチス 大型船入航予定情報 - 備讃瀬戸東航路',
+    dirTagClass: function(dir) {
+      if (dir === '東航') return 'tag-east';
+      if (dir === 'その他') return 'tag-other';
+      return 'tag-west';
+    },
+    dirLabel: function(dir) { return dir; },
+    cardClass: function(dir) {
+      if (dir === '東航') return 'eastbound';
+      if (dir === 'その他') return 'other-dir';
+      return 'westbound';
+    }
+  }
+};
+
+var currentSource = 'osaka';
 var allShips = [];
 var currentPort = '全部';
 var currentDir = '全部';
+
+// ===== ソース切替 =====
+function switchSource(source) {
+  if (source === currentSource) return;
+  currentSource = source;
+  currentPort = '全部';
+  currentDir = '全部';
+  allShips = [];
+
+  document.getElementById('toggleOsaka').classList.toggle('active', source === 'osaka');
+  document.getElementById('toggleBisan').classList.toggle('active', source === 'bisan');
+
+  var cfg = SOURCE_CONFIG[source];
+  document.getElementById('sourceLabel').textContent = cfg.label;
+  document.getElementById('updateTime').textContent = '---';
+  document.getElementById('period').textContent = '---';
+  document.getElementById('sourceLink').href = cfg.sourceUrl;
+  document.getElementById('sourceLink').textContent = cfg.sourceText;
+
+  buildFilters();
+
+  document.getElementById('shipList').innerHTML = '<div class="loading">読み込み中...</div>';
+  document.getElementById('countBar').textContent = '';
+  loadData();
+}
+
+// ===== フィルター動的生成 =====
+function buildFilters() {
+  var cfg = SOURCE_CONFIG[currentSource];
+  var area = document.getElementById('filtersArea');
+  var html = '';
+
+  html += '<div class="filter-row" id="portRow">';
+  html += '<div class="filter-label">港</div>';
+  cfg.ports.forEach(function(p) {
+    var active = p === currentPort ? ' active' : '';
+    html += '<button class="chip' + active + '" onclick="setPort(\'' + p + '\')">' + escHtml(p) + '</button>';
+  });
+  html += '</div>';
+
+  html += '<div class="filter-row" id="dirRow">';
+  html += '<div class="filter-label">方向</div>';
+  cfg.directions.forEach(function(d) {
+    var active = d.value === currentDir ? ' active' : '';
+    html += '<button class="chip' + active + '" onclick="setDir(\'' + d.value + '\')">' + escHtml(d.label) + '</button>';
+  });
+  html += '</div>';
+
+  area.innerHTML = html;
+}
 
 function setPort(port) {
   currentPort = port;
@@ -356,14 +439,14 @@ function setDir(dir) {
 }
 
 function updateFilterUI() {
-  var portChips = document.querySelectorAll('.filter-row:first-child .chip');
+  var portChips = document.querySelectorAll('#portRow .chip');
   portChips.forEach(function(c) {
     c.classList.toggle('active', c.textContent === currentPort);
   });
-  var dirChips = document.querySelectorAll('.filter-row:last-child .chip');
-  dirChips.forEach(function(c) {
-    var label = c.textContent;
-    var val = label === '全部' ? '全部' : label.indexOf('入港') >= 0 ? '入港' : '出港';
+  var cfg = SOURCE_CONFIG[currentSource];
+  var dirChips = document.querySelectorAll('#dirRow .chip');
+  dirChips.forEach(function(c, idx) {
+    var val = cfg.directions[idx] ? cfg.directions[idx].value : '';
     c.classList.toggle('active', val === currentDir);
   });
 }
@@ -371,8 +454,9 @@ function updateFilterUI() {
 function loadData() {
   var btn = document.getElementById('refreshBtn');
   btn.classList.add('spinning');
+  var cfg = SOURCE_CONFIG[currentSource];
 
-  fetch(GAS_URL)
+  fetch(cfg.fetchUrl)
     .then(function(r) { return r.json(); })
     .then(function(data) {
       btn.classList.remove('spinning');
@@ -407,6 +491,7 @@ function escHtml(str) {
 function renderShips() {
   var list = document.getElementById('shipList');
   var countBar = document.getElementById('countBar');
+  var cfg = SOURCE_CONFIG[currentSource];
 
   var filtered = allShips.filter(function(s) {
     if (currentPort !== '全部' && s.targetPort !== currentPort) return false;
@@ -457,22 +542,22 @@ function renderShips() {
     groups[dateKey].forEach(function(s) {
       var isGiant = (s.category && s.category.indexOf('巨') >= 0);
       var hasEscort = (s.escort && s.escort.indexOf('E') >= 0);
-      // P（水先人乗船）のみ表示、C（不乗船）は表示しない
       var isPilot = (s.pilot && (s.pilot.indexOf('P') >= 0 || s.pilot.indexOf('Ｐ') >= 0));
-      var isOut = (s.direction === '出港');
 
       var cardClass = 'ship-card';
       if (isGiant) cardClass += ' giant';
-      cardClass += isOut ? ' outbound' : ' inbound';
+      cardClass += ' ' + cfg.cardClass(s.direction);
 
       var time = s._parsed ? s._parsed.time : '';
+      var dirTagClass = cfg.dirTagClass(s.direction);
+      var dirLabel = cfg.dirLabel(s.direction);
 
       html += '<div class="' + cardClass + '">';
       html += '<div class="ship-row1">';
       html += '<span class="ship-time">' + escHtml(time) + '</span>';
       html += '<span class="ship-name">' + escHtml(s.name) + '</span>';
       html += '<span class="ship-tags">';
-      html += isOut ? '<span class="tag tag-out">出港</span>' : '<span class="tag tag-in">入港</span>';
+      html += '<span class="tag ' + dirTagClass + '">' + escHtml(dirLabel) + '</span>';
       if (isGiant) html += '<span class="tag tag-giant">巨大船</span>';
       if (hasEscort) html += '<span class="tag tag-escort">警戒船</span>';
       if (isPilot) html += '<span class="tag tag-pilot">水先</span>';
@@ -492,6 +577,8 @@ function renderShips() {
   list.innerHTML = html;
 }
 
+// 初期化
+buildFilters();
 loadData();
 setInterval(loadData, 10 * 60 * 1000);
 </script>
