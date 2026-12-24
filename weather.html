@@ -83,10 +83,18 @@ h1 { text-align: center; font-size: 20px; padding: 14px 0 10px; color: #0d47a1; 
 .hourly-temp { font-size: 15px; font-weight: 700; }
 .hourly-wind { font-size: 12px; color: #6b7280; }
 
+/* 大潮・中潮など */
+.tide-name-row { display: flex; gap: 10px; margin-bottom: 12px; }
+.tide-name { flex: 1; text-align: center; padding: 10px 6px; border-radius: 10px; background: #f0f7ff; }
+.tide-name .d { font-size: 13px; color: #4b5563; font-weight: 600; }
+.tide-name .n { font-size: 22px; font-weight: 700; color: #1a2a3a; }
+.tide-name.big .n { color: #c62828; }
+
 /* Tide graph */
 .tide-graph-container { position: relative; width: 100%; }
 canvas#tideCanvas { width: 100%; height: 200px; display: block; }
 .tide-info-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.tide-day { flex-basis: 100%; font-size: 14px; font-weight: 700; color: #4b5563; margin-bottom: -4px; }
 .tide-event { padding: 8px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; }
 .tide-high { background: #e3f2fd; color: #1565c0; }
 .tide-low { background: #fff3e0; color: #e65100; }
@@ -208,12 +216,14 @@ canvas#tideCanvas { width: 100%; height: 200px; display: block; }
 <!-- Tide graph -->
 <div class="card">
   <div class="card-title">🌊 潮汐（満潮・干潮）</div>
+  <div class="tide-name-row" id="tideNames"></div>
   <div class="loading" id="tideLoading">読み込み中...</div>
   <div id="tideContent" style="display:none;">
     <div class="tide-graph-container">
       <canvas id="tideCanvas" height="200"></canvas>
     </div>
     <div class="tide-info-row" id="tideEvents"></div>
+    <div id="tideNote" style="font-size:12px; color:#6b7280; line-height:1.6; margin-top:10px;"></div>
   </div>
 </div>
 
@@ -257,17 +267,19 @@ canvas#tideCanvas { width: 100%; height: 200px; display: block; }
 
 <div class="source-note">
   天気予報（4港）: 気象庁 | 現況・時間予報（検索港）: Open-Meteo.com (CC BY 4.0) | 注意報: 気象庁<br>
-  潮汐・海況: Open-Meteo海洋モデル（概算・約8km格子）<br>
+  大潮・中潮など: 旧暦の日付による区分（他の潮見表と1日ほど違うことがあります）<br>
+  潮汐: 海上保安庁 推算潮位（検索した港は Open-Meteo のおおよその値）<br>
+  海況: Open-Meteo海洋モデル（概算・約8km格子）<br>
   明石海峡潮流: <a href="https://www6.kaiho.mlit.go.jp/osakawan/currenttide.html" target="_blank" style="color:#1976d2;">大阪湾海上交通センター</a> |
   備讃瀬戸潮流: <a href="https://www6.kaiho.mlit.go.jp/bisan/currenttide.html" target="_blank" style="color:#1976d2;">備讃瀬戸海上交通センター</a>（海上保安庁）
 </div>
 
 <script>
 var PORTS = {
-  higashiharima: { name: '東播磨港', lat: 34.7267, lon: 134.8406, jmaPref: '280000', jmaArea: '播磨南東部', city: '2821000', cityName: '加古川市' },
-  shikama:       { name: '姫路港（飾磨）', lat: 34.7867, lon: 134.6539, jmaPref: '280000', jmaArea: '播磨南西部', city: '2820100', cityName: '姫路市' },
-  hirohata:      { name: '広畑港', lat: 34.7817, lon: 134.6228, jmaPref: '280000', jmaArea: '播磨南西部', city: '2820100', cityName: '姫路市' },
-  mizushima:     { name: '水島港', lat: 34.4906, lon: 133.7356, jmaPref: '330000', jmaArea: '倉敷', city: '3320200', cityName: '倉敷市' }
+  higashiharima: { name: '東播磨港', lat: 34.7267, lon: 134.8406, jmaPref: '280000', jmaArea: '播磨南東部', city: '2821000', cityName: '加古川市', tide: '2832', tideName: '高砂（東播磨）' },
+  shikama:       { name: '姫路港（飾磨）', lat: 34.7867, lon: 134.6539, jmaPref: '280000', jmaArea: '播磨南西部', city: '2820100', cityName: '姫路市', tide: '2817', tideName: '飾磨（姫路）' },
+  hirohata:      { name: '広畑港', lat: 34.7817, lon: 134.6228, jmaPref: '280000', jmaArea: '播磨南西部', city: '2820100', cityName: '姫路市', tide: '2817', tideName: '飾磨（姫路）' },
+  mizushima:     { name: '水島港', lat: 34.4906, lon: 133.7356, jmaPref: '330000', jmaArea: '倉敷', city: '3320200', cityName: '倉敷市', tide: '3308', tideName: '水島' }
 };
 
 // 主要港の海側座標辞書（検索で使う）
@@ -677,6 +689,8 @@ function loadWeather(port) {
   document.getElementById('hourlyContent').style.display = 'none';
   document.getElementById('tideLoading').style.display = '';
   document.getElementById('tideContent').style.display = 'none';
+  showTideNames();
+  loadTide(port);
 
   var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + port.lat +
     '&longitude=' + port.lon +
@@ -827,18 +841,17 @@ function loadMarine(port) {
       document.getElementById('currentContent').style.display = '';
 
       // ===== Tide graph =====
-      if (h.sea_level_height_msl) {
-        // 先に表示してからグラフ描画（display:noneだとcanvas幅が0になる）
-        document.getElementById('tideLoading').style.display = 'none';
-        document.getElementById('tideContent').style.display = '';
-        setTimeout(function() { drawTideGraph(h.time, h.sea_level_height_msl); }, 50);
-      } else {
-        document.getElementById('tideLoading').textContent = 'この地点の潮汐データはありません';
+      if (!port.tide) {
+        var pts = (h.sea_level_height_msl || []).map(function(v, i) {
+          return v === null ? null : { t: Date.parse(h.time[i] + ':00+09:00'), v: v * 100 };
+        }).filter(Boolean);
+        if (pts.length > 2) showTide(pts, findTides(pts, 1), '⚠️ この港は海保のデータを使っていないため、海外の予測モデルによる<b>おおよその値</b>です（1時間ごと・平均海面から）');
+        else document.getElementById('tideLoading').textContent = 'この地点の潮汐データはありません';
       }
     })
     .catch(function() {
       document.getElementById('marineLoading').textContent = '取得に失敗しました';
-      document.getElementById('tideLoading').textContent = '取得に失敗しました';
+      if (!port.tide) document.getElementById('tideLoading').textContent = '取得に失敗しました';
       document.getElementById('currentLoading').textContent = '取得に失敗しました';
     });
 }
@@ -970,136 +983,175 @@ function dirTextToDeg(text) {
   return map[text] !== undefined ? map[text] : 0;
 }
 
-function drawTideGraph(times, levels) {
-  var canvas = document.getElementById('tideCanvas');
-  var ctx = canvas.getContext('2d');
-  var dpr = window.devicePixelRatio || 1;
-  var rect = canvas.getBoundingClientRect();
-  canvas.width = rect.width * dpr;
-  canvas.height = 200 * dpr;
-  ctx.scale(dpr, dpr);
-  var W = rect.width;
-  var H = 200;
-
-  var nowHour = new Date().getHours();
-  var startIdx = 0;
-  for (var i = 0; i < times.length; i++) {
-    var t = new Date(times[i]);
-    if (t.getDate() === new Date().getDate() && t.getHours() === nowHour) { startIdx = i; break; }
-  }
-  var data = [];
-  for (var i = startIdx; i < Math.min(startIdx + 25, levels.length); i++) {
-    if (levels[i] !== null) {
-      data.push({ hour: new Date(times[i]).getHours(), level: levels[i], idx: i - startIdx });
-    }
-  }
-  if (data.length === 0) {
-    document.getElementById('tideLoading').textContent = '潮汐データなし';
-    return;
-  }
-
-  var minL = Infinity, maxL = -Infinity;
-  data.forEach(function(d) { if (d.level < minL) minL = d.level; if (d.level > maxL) maxL = d.level; });
-  var range = maxL - minL || 1;
-  var pad = { top: 40, bottom: 36, left: 50, right: 15 };
-  var gW = W - pad.left - pad.right;
-  var gH = H - pad.top - pad.bottom;
-
-  ctx.fillStyle = '#f8fafc';
-  ctx.fillRect(0, 0, W, H);
-
-  // Grid
-  ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1;
-  for (var i = 0; i <= 4; i++) {
-    var y = pad.top + (gH / 4) * i;
-    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
-    ctx.fillStyle = '#9ca3af'; ctx.font = '11px sans-serif'; ctx.textAlign = 'right';
-    var lvl = maxL - (range / 4) * i;
-    ctx.fillText(Math.round(lvl * 100) + 'cm', pad.left - 4, y + 4);
-  }
-
-  // X labels
-  ctx.fillStyle = '#6b7280'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
-  for (var i = 0; i < data.length; i += 3) {
-    var x = pad.left + (data[i].idx / (data.length - 1)) * gW;
-    ctx.fillText(data[i].hour + '時', x, H - pad.bottom + 18);
-  }
-
-  // Curve
-  ctx.strokeStyle = '#1976d2'; ctx.lineWidth = 3; ctx.beginPath();
-  for (var i = 0; i < data.length; i++) {
-    var x = pad.left + (data[i].idx / (data.length - 1)) * gW;
-    var y = pad.top + gH - ((data[i].level - minL) / range) * gH;
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  }
-  ctx.stroke();
-
-  // Fill
-  ctx.lineTo(pad.left + ((data.length - 1) / (data.length - 1)) * gW, H - pad.bottom);
-  ctx.lineTo(pad.left, H - pad.bottom); ctx.closePath();
-  ctx.fillStyle = 'rgba(25, 118, 210, 0.1)'; ctx.fill();
-
-  // Peaks/troughs
-  var events = [];
-  for (var i = 1; i < data.length - 1; i++) {
-    if (data[i].level > data[i-1].level && data[i].level > data[i+1].level)
-      events.push({ type: '満潮', hour: data[i].hour, level: data[i].level, idx: data[i].idx });
-    if (data[i].level < data[i-1].level && data[i].level < data[i+1].level)
-      events.push({ type: '干潮', hour: data[i].hour, level: data[i].level, idx: data[i].idx });
-  }
-
-  events.forEach(function(e) {
-    var x = pad.left + (e.idx / (data.length - 1)) * gW;
-    var y = pad.top + gH - ((e.level - minL) / range) * gH;
-    // Dot
-    ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2);
-    ctx.fillStyle = e.type === '満潮' ? '#1565c0' : '#e65100'; ctx.fill();
-    // 線でドットとラベルをつなぐ（干潮は下にあるので上にラベルを引き上げる）
-    var labelCm = Math.round(e.level * 100) + 'cm';
-    var typeY = y - 24;
-    var labelY = y - 12;
-    // 干潮は下にあるので、ラベル位置を高めに引き上げる
-    if (e.type === '干潮') {
-      typeY = y - 30;
-      labelY = y - 18;
-      // 引き出し線
-      ctx.strokeStyle = e.type === '干潮' ? '#e65100' : '#1565c0';
-      ctx.lineWidth = 1; ctx.setLineDash([2,2]);
-      ctx.beginPath(); ctx.moveTo(x, y - 7); ctx.lineTo(x, labelY + 2); ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    // はみ出し防止（上端）
-    if (typeY < 12) { typeY = 12; labelY = 24; }
-    // 背景
-    ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
-    var text1 = e.type;
-    var text2 = e.hour + ':00 ' + labelCm;
-    var tw1 = ctx.measureText(text1).width;
-    ctx.font = '10px sans-serif';
-    var tw2 = ctx.measureText(text2).width;
-    var bgW = Math.max(tw1, tw2) + 10;
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.fillRect(x - bgW/2, typeY - 10, bgW, 26);
-    // テキスト
-    ctx.fillStyle = e.type === '満潮' ? '#1565c0' : '#e65100';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.fillText(text1, x, typeY);
-    ctx.font = '10px sans-serif';
-    ctx.fillText(text2, x, labelY);
+// ===== 大潮・中潮・小潮・長潮・若潮（旧暦の日付で決める方式） =====
+// 新月の時刻を計算する（Meeus の近似式。誤差は数分以内）
+function newMoonMs(k) {
+  var T = k / 1236.85, r = Math.PI / 180;
+  var E = 1 - 0.002516 * T - 0.0000074 * T * T;
+  var M = (2.5534 + 29.10535670 * k - 0.0000014 * T * T) * r;
+  var m = (201.5643 + 385.81693528 * k + 0.0107582 * T * T) * r;
+  var F = (160.7108 + 390.67050284 * k - 0.0016118 * T * T) * r;
+  var O = (124.7746 - 1.56375588 * k + 0.0020672 * T * T) * r;
+  var S = Math.sin;
+  var jde = 2451550.09766 + 29.530588861 * k + 0.00015437 * T * T
+    - 0.40720 * S(m) + 0.17241 * E * S(M) + 0.01608 * S(2 * m) + 0.01039 * S(2 * F)
+    + 0.00739 * E * S(m - M) - 0.00514 * E * S(m + M) + 0.00208 * E * E * S(2 * M)
+    - 0.00111 * S(m - 2 * F) - 0.00057 * S(m + 2 * F) + 0.00056 * E * S(2 * m + M)
+    - 0.00042 * S(3 * m) + 0.00042 * E * S(M + 2 * F) + 0.00038 * E * S(M - 2 * F)
+    - 0.00024 * E * S(2 * m - M) - 0.00017 * S(O);
+  return (jde - 2440587.5) * 86400000 - 69000; // 地球の自転のずれ（約69秒）を引く
+}
+// 日本時間の「1970年からの日数」を受け取り、旧暦の日（1〜30）を返す
+function lunarDay(jstDay) {
+  var toDay = function(ms) { return Math.floor((ms + 9 * 3600000) / 86400000); };
+  var k = Math.round((jstDay - 10962) / 29.530588861) + 1;
+  while (toDay(newMoonMs(k)) > jstDay) k--;
+  return jstDay - toDay(newMoonMs(k)) + 1;
+}
+function tideName(d) {
+  if (d <= 2 || (d >= 14 && d <= 17) || d >= 29) return '大潮';
+  if ((d >= 7 && d <= 9) || (d >= 22 && d <= 24)) return '小潮';
+  if (d === 10 || d === 25) return '長潮';
+  if (d === 11 || d === 26) return '若潮';
+  return '中潮';
+}
+function showTideNames() {
+  var today = Math.floor((Date.now() + 9 * 3600000) / 86400000), html = '';
+  ['今日', '明日', '明後日'].forEach(function(label, i) {
+    var t = new Date((today + i) * 86400000), name = tideName(lunarDay(today + i));
+    html += '<div class="tide-name' + (name === '大潮' ? ' big' : '') + '"><div class="d">' + label + ' ' +
+      (t.getUTCMonth() + 1) + '/' + t.getUTCDate() + '</div><div class="n">' + name + '</div></div>';
   });
+  document.getElementById('tideNames').innerHTML = html;
+}
 
-  // Now line
+// 満潮・干潮をさがす。pts = [{t: ミリ秒, v: cm}]
+// 2cm以上の上がり下がりを満潮・干潮とみなし、前後の値に曲線を当てはめて時刻を出す
+function findTides(pts, half) {
+  var out = [], dir = 0, best = 0;
+  function add(i, type) {
+    if (i <= 0 || i >= pts.length - 1) return;
+    var a = Math.max(0, i - half), b = Math.min(pts.length - 1, i + half);
+    // 同じ値が続くときは、その真ん中を中心にする
+    var i2 = i; while (i2 + 1 < pts.length && pts[i2 + 1].v === pts[i].v) i2++;
+    var c = (i + i2) / 2, S = [0, 0, 0, 0, 0], Y = [0, 0, 0];
+    a = Math.max(0, Math.round(c) - half); b = Math.min(pts.length - 1, Math.round(c) + half);
+    for (var k = a; k <= b; k++) {
+      var x = k - c, w = 1;
+      for (var q = 0; q < 5; q++) { S[q] += w; if (q < 3) Y[q] += w * pts[k].v; w *= x; }
+    }
+    var A = [[S[0], S[1], S[2], Y[0]], [S[1], S[2], S[3], Y[1]], [S[2], S[3], S[4], Y[2]]];
+    for (var p = 0; p < 3; p++) for (var r = 0; r < 3; r++) if (r !== p) {
+      var m = A[r][p] / A[p][p]; for (var z = 0; z < 4; z++) A[r][z] -= m * A[p][z];
+    }
+    var c1 = A[1][3] / A[1][1], c2 = A[2][3] / A[2][2], dx = -c1 / (2 * c2);
+    if (!isFinite(dx) || Math.abs(dx) > half) dx = 0;
+    out.push({ type: type, t: pts[0].t + (c + dx) * (pts[1].t - pts[0].t), v: pts[i].v });
+  }
+  for (var i = 1; i < pts.length; i++) {
+    if (dir >= 0 && pts[i].v > pts[best].v) { best = i; if (!dir && pts[i].v - pts[0].v >= 2) dir = 1; }
+    else if (dir <= 0 && pts[i].v < pts[best].v) { best = i; if (!dir && pts[0].v - pts[i].v >= 2) dir = -1; }
+    else if (dir > 0 && pts[best].v - pts[i].v >= 2) { add(best, '満潮'); dir = -1; best = i; }
+    else if (dir < 0 && pts[i].v - pts[best].v >= 2) { add(best, '干潮'); dir = 1; best = i; }
+  }
+  return out;
+}
+function jst(ms) { return new Date(ms + 9 * 3600000); }
+function hm(ms) { var d = jst(Math.round(ms / 60000) * 60000); return d.getUTCHours() + ':' + ('0' + d.getUTCMinutes()).slice(-2); }
+
+var tideSeq = 0;
+function loadTide(port) {
+  var seq = ++tideSeq;
+  var load = document.getElementById('tideLoading'), box = document.getElementById('tideContent');
+  load.style.display = ''; load.textContent = '読み込み中...'; box.style.display = 'none';
+  if (!port.tide) return; // 海保の地点がない港は、海況データの読み込み時におおよその値を出す
+  fetch(CURRENT_GAS_URL + '?mode=tide&area=' + port.tide)
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (seq !== tideSeq) return;
+      if (d.kind !== 'tide' || !d.success || d.area !== port.tide) throw new Error(d.error || '形式違い');
+      var pts = [];
+      d.days.forEach(function(day) {
+        var base = Date.parse(day.date + 'T00:00:00+09:00');
+        day.v.forEach(function(v, i) { pts.push({ t: base + i * 600000, v: v }); });
+      });
+      showTide(pts, findTides(pts, 6), port.tideName + '｜海上保安庁の推算値（10分ごと）｜潮位は最低水面から<br>航海には潮汐表（書誌第781号）を使ってください');
+    })
+    .catch(function(e) {
+      if (seq !== tideSeq) return;
+      console.error(e);
+      load.innerHTML = '潮汐表を取得できませんでした<br><a href="https://www1.kaiho.mlit.go.jp/KAN5/tyouryuu/tyouryuu.html" target="_blank" rel="noopener" style="color:#1976d2;">海保のページで確認</a>';
+    });
+}
+
+function showTide(pts, events, note) {
+  document.getElementById('tideLoading').style.display = 'none';
+  document.getElementById('tideContent').style.display = '';
+  document.getElementById('tideNote').innerHTML = note;
+  var today = Math.floor((Date.now() + 9 * 3600000) / 86400000), html = '';
+  ['今日', '明日'].forEach(function(label, i) {
+    var list = events.filter(function(e) { return Math.floor((e.t + 9 * 3600000) / 86400000) === today + i; });
+    if (!list.length) return;
+    html += '<div class="tide-day">' + label + '</div>' + list.map(function(e) {
+      return '<div class="tide-event ' + (e.type === '満潮' ? 'tide-high' : 'tide-low') + '">' + e.type + ' ' + hm(e.t) + '（' + Math.round(e.v) + 'cm）</div>';
+    }).join('');
+  });
+  document.getElementById('tideEvents').innerHTML = html;
+  setTimeout(function() { drawTideGraph(pts, events); }, 50);
+}
+
+// 今から24時間のグラフ
+function drawTideGraph(pts, events) {
+  var canvas = document.getElementById('tideCanvas'), ctx = canvas.getContext('2d');
+  var dpr = window.devicePixelRatio || 1, W = canvas.getBoundingClientRect().width, H = 200;
+  canvas.width = W * dpr; canvas.height = H * dpr; ctx.scale(dpr, dpr);
+
+  var t0 = Date.now(), t1 = t0 + 24 * 3600000, step = pts[1].t - pts[0].t;
+  var data = pts.filter(function(p) { return p.t > t0 - step && p.t < t1 + step; });
+  if (data.length < 2) return;
+  var minL = Infinity, maxL = -Infinity;
+  data.forEach(function(d) { minL = Math.min(minL, d.v); maxL = Math.max(maxL, d.v); });
+  var range = maxL - minL || 1, pad = { top: 40, bottom: 36, left: 50, right: 15 };
+  var gW = W - pad.left - pad.right, gH = H - pad.top - pad.bottom;
+  var X = function(t) { return pad.left + (t - t0) / (t1 - t0) * gW; };
+  var Y = function(v) { return pad.top + gH - (v - minL) / range * gH; };
+
+  ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1; ctx.fillStyle = '#6b7280'; ctx.font = '11px sans-serif'; ctx.textAlign = 'right';
+  for (var i = 0; i <= 4; i++) {
+    var y = pad.top + gH / 4 * i;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+    ctx.fillText(Math.round(maxL - range / 4 * i) + 'cm', pad.left - 4, y + 4);
+  }
+  ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+  for (var t = Math.ceil(t0 / 10800000) * 10800000; t <= t1; t += 10800000) ctx.fillText(jst(t).getUTCHours() + '時', X(t), H - pad.bottom + 18);
+
+  ctx.save(); ctx.beginPath(); ctx.rect(pad.left, 0, gW, H); ctx.clip();
+  ctx.beginPath();
+  data.forEach(function(d, i) { if (i) ctx.lineTo(X(d.t), Y(d.v)); else ctx.moveTo(X(d.t), Y(d.v)); });
+  ctx.strokeStyle = '#1976d2'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.lineTo(X(data[data.length - 1].t), H - pad.bottom); ctx.lineTo(X(data[0].t), H - pad.bottom); ctx.closePath();
+  ctx.fillStyle = 'rgba(25, 118, 210, 0.1)'; ctx.fill(); ctx.restore();
+
   ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
-  ctx.beginPath(); ctx.moveTo(pad.left, pad.top); ctx.lineTo(pad.left, H - pad.bottom); ctx.stroke();
-  ctx.setLineDash([]); ctx.fillStyle = '#ef4444'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left';
-  ctx.fillText('現在', pad.left + 3, pad.top + 12);
+  ctx.beginPath(); ctx.moveTo(pad.left, pad.top); ctx.lineTo(pad.left, H - pad.bottom); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#ef4444'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('現在', pad.left + 3, H - pad.bottom - 5);
 
-  // Event list
-  var evDiv = document.getElementById('tideEvents');
-  evDiv.innerHTML = '';
+  var used = [];
   events.forEach(function(e) {
-    var cls = e.type === '満潮' ? 'tide-high' : 'tide-low';
-    evDiv.innerHTML += '<div class="tide-event ' + cls + '">' + e.type + ' ' + e.hour + ':00 (' + Math.round(e.level * 100) + 'cm)</div>';
+    if (e.t < t0 || e.t > t1) return;
+    var x = X(e.t), y = Y(e.v), color = e.type === '満潮' ? '#1565c0' : '#e65100', w = 62, h = 27;
+    ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+    var lx = Math.min(Math.max(x, pad.left + w / 2), W - w / 2 - 2);
+    // 上・下・さらに上の順に、ほかの文字と重ならない場所をさがす
+    var ty = [y - 38, y + 9, y - 66, y + 37].filter(function(v) {
+      return v >= 0 && v + h <= H - pad.bottom + 2 && !used.some(function(u) { return Math.abs(u.x - lx) < w && Math.abs(u.y - v) < h; });
+    })[0];
+    if (ty === undefined) return; // 置く場所がないときは点だけ（時刻は下の一覧に出る）
+    used.push({ x: lx, y: ty });
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(lx - w / 2, ty, w, h);
+    ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(e.type, lx, ty + 11);
+    ctx.font = '10px sans-serif'; ctx.fillText(hm(e.t) + ' ' + Math.round(e.v) + 'cm', lx, ty + 23);
   });
 }
 
