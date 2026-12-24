@@ -227,21 +227,6 @@ canvas#tideCanvas { width: 100%; height: 200px; display: block; }
   </div>
 </div>
 
-<!-- Tidal current -->
-<div class="card">
-  <div class="card-title">🔄 潮流</div>
-  <div class="loading" id="currentLoading">読み込み中...</div>
-  <div id="currentContent" style="display:none;">
-    <div class="current-flow" id="currentNow"></div>
-    <div class="current-hourly-scroll" id="currentHourlyWrap" style="display:none;">
-      <div class="current-hourly-row" id="currentHourlyRow"></div>
-    </div>
-    <div class="links-row">
-      <a href="https://www1.kaiho.mlit.go.jp/TIDE/pred2/cgi-bin/CurrPredCgi_K.cgi?area=03" target="_blank">🔗 海保 潮流推算・瀬戸内海（詳細）</a>
-    </div>
-  </div>
-</div>
-
 <!-- 明石海峡 潮流（海保リアルタイム） -->
 <div class="card">
   <div class="card-title">🔄 明石海峡 潮流（海上保安庁）</div>
@@ -696,6 +681,7 @@ function loadWeather(port) {
     '&longitude=' + port.lon +
     '&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl' +
     '&hourly=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m' +
+    '&wind_speed_unit=ms' + // 指定しないと時速(km/h)で返ってくる
     '&timezone=Asia/Tokyo&forecast_days=2';
 
   fetch(url)
@@ -746,12 +732,10 @@ function loadWeather(port) {
 function loadMarine(port) {
   document.getElementById('marineLoading').style.display = '';
   document.getElementById('marineContent').style.display = 'none';
-  document.getElementById('currentLoading').style.display = '';
-  document.getElementById('currentContent').style.display = 'none';
 
   var url = 'https://marine-api.open-meteo.com/v1/marine?latitude=' + port.lat +
     '&longitude=' + port.lon +
-    '&hourly=wave_height,wave_direction,wave_period,swell_wave_height,sea_level_height_msl,ocean_current_velocity,ocean_current_direction' +
+    '&hourly=wave_height,wave_direction,wave_period,swell_wave_height,sea_level_height_msl' +
     '&timezone=Asia/Tokyo&forecast_days=2';
 
   fetch(url)
@@ -760,7 +744,6 @@ function loadMarine(port) {
       var h = data.hourly;
       if (!h) {
         document.getElementById('marineLoading').textContent = 'この地点の海況データはありません';
-        document.getElementById('currentLoading').textContent = 'この地点の潮流データはありません';
         return;
       }
 
@@ -788,58 +771,6 @@ function loadMarine(port) {
       document.getElementById('marineLoading').style.display = 'none';
       document.getElementById('marineContent').style.display = '';
 
-      // ===== Tidal current =====
-      var curVel = h.ocean_current_velocity;
-      var curDir = h.ocean_current_direction;
-      var nowDiv = document.getElementById('currentNow');
-      nowDiv.innerHTML = '';
-
-      if (curVel && curVel[startIdx] !== null) {
-        var vel = curVel[startIdx];
-        var dir = curDir ? curDir[startIdx] : null;
-        // Convert m/s to knots (1 m/s = 1.94384 knots)
-        var velKn = vel * 1.94384;
-
-        nowDiv.innerHTML =
-          '<div class="current-arrow-box">' +
-            '<span style="transform:rotate(' + (dir || 0) + 'deg);display:inline-block;">➤</span>' +
-          '</div>' +
-          '<div class="current-detail-box">' +
-            '<div><span class="big-val">' + velKn.toFixed(1) + '</span> <span class="big-unit">ノット</span>' +
-            '<span style="font-size:14px;color:#6b7280;margin-left:8px;">(' + vel.toFixed(2) + ' m/s)</span></div>' +
-            '<div class="sub-info">流向: ' + (dir !== null ? windDirText(dir) + '（' + Math.round(dir) + '°）' : '---') + '</div>' +
-          '</div>';
-
-        // Hourly current timeline
-        var cRow = document.getElementById('currentHourlyRow');
-        cRow.innerHTML = '';
-        for (var i = startIdx; i < Math.min(startIdx + 24, curVel.length); i++) {
-          if (curVel[i] === null) continue;
-          var t = new Date(h.time[i]);
-          var isNow = (i === startIdx);
-          var vKn = curVel[i] * 1.94384;
-          var d = curDir ? curDir[i] : 0;
-          var div = document.createElement('div');
-          div.className = 'current-hourly-item' + (isNow ? ' now' : '');
-          div.innerHTML =
-            '<div class="ch-time">' + (isNow ? '今' : t.getHours() + '時') + '</div>' +
-            '<div class="ch-arrow" style="transform:rotate(' + (d || 0) + 'deg);">➤</div>' +
-            '<div class="ch-speed">' + vKn.toFixed(1) + 'kn</div>';
-          cRow.appendChild(div);
-        }
-        document.getElementById('currentHourlyWrap').style.display = '';
-      } else {
-        nowDiv.innerHTML =
-          '<div style="width:100%;text-align:center;color:#6b7280;padding:10px;">' +
-            'この地点の潮流データは取得できません<br>' +
-            '<span style="font-size:13px;">下のリンクから海保の潮流推算をご確認ください</span>' +
-          '</div>';
-        document.getElementById('currentHourlyWrap').style.display = 'none';
-      }
-
-      document.getElementById('currentLoading').style.display = 'none';
-      document.getElementById('currentContent').style.display = '';
-
       // ===== Tide graph =====
       if (!port.tide) {
         var pts = (h.sea_level_height_msl || []).map(function(v, i) {
@@ -852,7 +783,6 @@ function loadMarine(port) {
     .catch(function() {
       document.getElementById('marineLoading').textContent = '取得に失敗しました';
       if (!port.tide) document.getElementById('tideLoading').textContent = '取得に失敗しました';
-      document.getElementById('currentLoading').textContent = '取得に失敗しました';
     });
 }
 
@@ -888,7 +818,7 @@ function renderKaihoCurrentData(result, containerId, loadingId, sourceUrl) {
     // メインの潮流表示
     html += '<div class="current-flow">';
     html += '<div class="current-arrow-box" style="background:#e3f2fd;">';
-    html += '<span style="transform:rotate(' + dirDeg + 'deg);display:inline-block;">➤</span>';
+    html += '<span style="transform:rotate(' + (dirDeg - 90) + 'deg);display:inline-block;">➤</span>';
     html += '</div>';
     html += '<div class="current-detail-box">';
     html += '<div><span class="big-val" style="color:#0d47a1;">' + d.speed + '</span> <span class="big-unit">ノット</span></div>';
@@ -971,6 +901,7 @@ function loadBisanReal() {
     });
 }
 
+// 矢印の文字「➤」はもともと右（東）向きなので、回すときは90度引く
 // 日本語の方位テキストを角度に変換
 function dirTextToDeg(text) {
   if (!text) return 0;
