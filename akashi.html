@@ -267,6 +267,20 @@
   }
   .error-bar.show { display: block; }
 
+  /* ===== こませ情報 ===== */
+  .komase { background: #fff; border-bottom: 2px solid #d1d5db; padding: 14px 16px; }
+  .komase-title { font-size: 17px; font-weight: 700; color: #0f2b4c; margin-bottom: 4px; }
+  .komase-text { font-size: 14px; line-height: 1.7; color: #374151; }
+  .komase-text b { color: #1a1d23; }
+  .komase-btn {
+    display: block; width: 100%; margin-top: 10px; padding: 12px;
+    font-size: 16px; font-weight: 700; font-family: inherit;
+    color: #0f2b4c; background: #f3f4f6; border: 2px solid #0f2b4c; border-radius: 10px; cursor: pointer;
+  }
+  .komase-fig { margin-top: 10px; }
+  .komase-fig canvas { display: block; width: 100%; height: auto; border: 1px solid #d1d5db; margin-bottom: 8px; }
+  .komase-msg { font-size: 14px; color: #4b5563; text-align: center; padding: 16px 0; }
+
   /* ===== 出典 ===== */
   .source-note {
     text-align: center;
@@ -297,6 +311,13 @@
 
 <div class="error-bar" id="errorBar"></div>
 
+<div class="komase" id="komaseBox" hidden>
+  <div class="komase-title">こませ情報</div>
+  <div class="komase-text" id="komaseText">読み込み中...</div>
+  <button class="komase-btn" id="komaseBtn" onclick="toggleKomaseFig()" aria-expanded="false">操業状況の図を見る ▼</button>
+  <div class="komase-fig" id="komaseFig" hidden></div>
+</div>
+
 <div class="filters" id="filtersArea"></div>
 
 <div class="legend">
@@ -318,7 +339,7 @@
   30分ごとに自動取得
 </div>
 
-<button class="refresh-btn" id="refreshBtn" onclick="loadData()">
+<button class="refresh-btn" id="refreshBtn" onclick="loadData(); refreshKomase()">
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
     <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/>
     <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
@@ -427,6 +448,7 @@ function switchSource(source) {
   document.getElementById('sourceLink').textContent = cfg.sourceText;
 
   buildFilters();
+  showKomase();
 
   document.getElementById('shipList').innerHTML = '<div class="loading">読み込み中...</div>';
   document.getElementById('countBar').textContent = '';
@@ -616,10 +638,113 @@ function renderShips() {
   list.innerHTML = html;
 }
 
+// ===== こませ情報（備讃マーチスのときだけ表示） =====
+var KOMASE_PDF_LINK = 'https://www6.kaiho.mlit.go.jp/bisan/ope/komase/komase.pdf';
+var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+var PDFJS_DATA = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
+var komaseFigOpen = false;
+var komaseFigSeq = 0;
+
+function showKomase() {
+  var on = currentSource === 'bisan';
+  document.getElementById('komaseBox').hidden = !on;
+  if (on) refreshKomase();
+}
+
+function refreshKomase() {
+  if (currentSource !== 'bisan') return;
+  loadKomaseText();
+  if (komaseFigOpen) loadKomaseFig();
+}
+
+function loadKomaseText() {
+  var el = document.getElementById('komaseText');
+  fetch(GAS_URL + '?mode=komase')
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (d.kind !== 'komase' || !d.ok) throw new Error(d.error || 'こませ情報なし');
+      var h = '海保の更新：<b>' + escHtml(d.updateTime || '---') + '</b>';
+      if (d.periods.length) h += '<br>提供期間：<br>' + d.periods.map(escHtml).join('<br>');
+      if (d.notes.length) h += '<br>' + d.notes.map(escHtml).join('<br>');
+      el.innerHTML = h;
+    })
+    .catch(function(err) {
+      el.textContent = 'こませ情報を取得できませんでした。';
+      console.error(err);
+    });
+}
+
+function toggleKomaseFig() {
+  komaseFigOpen = !komaseFigOpen;
+  var btn = document.getElementById('komaseBtn');
+  document.getElementById('komaseFig').hidden = !komaseFigOpen;
+  btn.textContent = komaseFigOpen ? '図を閉じる ▲' : '操業状況の図を見る ▼';
+  btn.setAttribute('aria-expanded', String(komaseFigOpen));
+  if (komaseFigOpen) loadKomaseFig();
+}
+
+// 図を表示する部品は、最初に図を開いたときだけ読み込む
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return new Promise(function(resolve, reject) {
+    var s = document.createElement('script');
+    s.src = PDFJS + 'pdf.min.js';
+    s.onload = function() {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
+      resolve(window.pdfjsLib);
+    };
+    s.onerror = function() { s.remove(); reject(new Error('図の表示部品を読み込めません')); };
+    document.head.appendChild(s);
+  });
+}
+
+function loadKomaseFig() {
+  var box = document.getElementById('komaseFig');
+  var seq = ++komaseFigSeq;
+  // 更新中に古い図を見せないよう、いったん消す
+  box.innerHTML = '<div class="komase-msg">図を読み込み中...</div>';
+
+  Promise.all([
+    loadPdfJs(),
+    fetch(GAS_URL + '?mode=komasepdf').then(function(r) { return r.json(); })
+  ]).then(function(a) {
+    var d = a[1];
+    if (d.kind !== 'komasepdf' || !d.ok) throw new Error(d.error || '図なし');
+    var bin = atob(d.data), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return a[0].getDocument({
+      data: bytes, isEvalSupported: false,
+      cMapUrl: PDFJS_DATA + 'cmaps/', cMapPacked: true,
+      standardFontDataUrl: PDFJS_DATA + 'standard_fonts/'
+    }).promise;
+  }).then(function(pdf) {
+    var canvases = [], chain = Promise.resolve();
+    for (var n = 1; n <= pdf.numPages; n++) (function(n) {
+      chain = chain.then(function() { return pdf.getPage(n); }).then(function(page) {
+        // 指で拡大しても読めるよう、横2000ドットで描く
+        var vp = page.getViewport({ scale: 2000 / page.getViewport({ scale: 1 }).width });
+        var c = document.createElement('canvas');
+        c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        canvases.push(c);
+        return page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      });
+    })(n);
+    return chain.then(function() { return canvases; });
+  }).then(function(canvases) {
+    if (seq !== komaseFigSeq) return;
+    box.innerHTML = '';
+    canvases.forEach(function(c) { box.appendChild(c); });
+  }).catch(function(err) {
+    if (seq !== komaseFigSeq) return;
+    box.innerHTML = '<div class="komase-msg">図を取得できませんでした。<br><a href="' + KOMASE_PDF_LINK + '" target="_blank" rel="noopener">海保のサイトで見る</a></div>';
+    console.error(err);
+  });
+}
+
 // 初期化
 buildFilters();
 loadData();
-setInterval(loadData, 10 * 60 * 1000);
+setInterval(function() { loadData(); refreshKomase(); }, 10 * 60 * 1000);
 </script>
 
 </body>
