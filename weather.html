@@ -8,7 +8,9 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', sans-serif; background: #f0f4f8; color: #1a2a3a; padding: 12px; }
 
-h1 { text-align: center; font-size: 20px; padding: 14px 0 10px; color: #0d47a1; }
+.back { display: inline-block; padding: 6px 4px; font-size: 15px; color: #1976d2; text-decoration: none; }
+.search-msg { text-align: center; color: #b91c1c; font-size: 14px; font-weight: 600; margin: -6px 0 12px; }
+h1 { text-align: center; font-size: 20px; padding: 6px 0 10px; color: #0d47a1; }
 .subtitle { text-align: center; font-size: 13px; color: #6b7280; margin-bottom: 14px; }
 
 /* Port selector */
@@ -24,7 +26,7 @@ h1 { text-align: center; font-size: 20px; padding: 14px 0 10px; color: #0d47a1; 
 .custom-search { display: flex; gap: 8px; margin: 0 auto 16px; max-width: 500px; }
 .custom-search input {
   flex: 1; padding: 10px 14px; border: 2px solid #d1d5db; border-radius: 8px;
-  font-size: 15px; outline: none;
+  font-size: 16px; min-width: 0; outline: none;
 }
 .custom-search input:focus { border-color: #1976d2; }
 .custom-search button {
@@ -149,6 +151,7 @@ canvas#tideCanvas { width: 100%; height: 200px; display: block; }
 </head>
 <body>
 
+<a href="./" class="back">‹ 総合ページへ</a>
 <h1>気象・潮汐情報</h1>
 <p class="subtitle">港を選択してください</p>
 
@@ -163,6 +166,7 @@ canvas#tideCanvas { width: 100%; height: 200px; display: block; }
   <input type="text" id="customPort" placeholder="港名で検索（例：丸亀、神戸、横浜）">
   <button onclick="searchPort()">検索</button>
 </div>
+<div class="search-msg" id="searchMsg" hidden></div>
 
 <!-- Warnings -->
 <div class="card" id="warningCard">
@@ -334,8 +338,10 @@ function wxCodeToEmoji(code) {
   if (code <= 48) return '🌫️';
   if (code <= 55) return '🌦️';
   if (code <= 65) return '🌧️';
-  if (code <= 75) return '🌨️';
+  if (code <= 67) return '🌧️';
+  if (code <= 77) return '🌨️';
   if (code <= 82) return '🌧️';
+  if (code <= 86) return '🌨️';
   return '⛈️';
 }
 
@@ -359,6 +365,11 @@ document.querySelectorAll('.port-btn').forEach(function(btn) {
     loadAll(PORTS[currentPort]);
   });
 });
+
+function searchMsg(text) {
+  var el = document.getElementById('searchMsg');
+  el.textContent = text; el.hidden = !text;
+}
 
 function searchPort() {
   var q = document.getElementById('customPort').value.trim();
@@ -396,25 +407,28 @@ function searchPort() {
               document.querySelectorAll('.port-btn').forEach(function(b) { b.classList.remove('active'); });
               loadAll({ name: r.name, lat: r.latitude, lon: r.longitude, jmaPref: '', jmaArea: '' });
             } else {
-              document.getElementById('warningContent').innerHTML = '<div class="warning-error">場所が見つかりませんでした</div>';
-              document.getElementById('warningContent').style.display = '';
-              document.getElementById('warningLoading').style.display = 'none';
+              searchMsg('「' + q + '」は見つかりませんでした');
             }
-          });
+          })
+          .catch(function() { searchMsg('検索に失敗しました。電波を確認してください'); });
       }
     })
-    .catch(function() {
-      document.getElementById('warningContent').innerHTML = '<div class="warning-error">検索に失敗しました</div>';
-      document.getElementById('warningContent').style.display = '';
-      document.getElementById('warningLoading').style.display = 'none';
-    });
+    .catch(function() { searchMsg('検索に失敗しました。電波を確認してください'); });
 }
 
 document.getElementById('customPort').addEventListener('keydown', function(e) {
   if (e.key === 'Enter') searchPort();
 });
 
+// 港を切り替えたとき、前の港の読み込み結果が後から出てこないようにするための番号
+var loadSeq = 0, lastPort = null, lastLoaded = 0;
+
 function loadAll(port) {
+  loadSeq++; lastPort = port; lastLoaded = Date.now();
+  searchMsg('');
+  ['weatherLoading', 'hourlyLoading', 'marineLoading', 'jmaLoading'].forEach(function(id) {
+    document.getElementById(id).textContent = '読み込み中...';
+  });
   document.getElementById('portName').textContent = '📍 ' + port.name + 'の天気';
   loadWarnings(port);
   loadWeather(port);
@@ -444,6 +458,7 @@ function jmaWeatherEmoji(code) {
 }
 
 function loadJmaForecast(port) {
+  var seq = loadSeq;
   var card = document.getElementById('jmaCard');
   var loading = document.getElementById('jmaLoading');
   var content = document.getElementById('jmaContent');
@@ -464,6 +479,7 @@ function loadJmaForecast(port) {
   fetch(url)
     .then(function(r) { return r.json(); })
     .then(function(data) {
+      if (seq !== loadSeq) return;
       var ts0 = data[0].timeSeries;
       var minCode = '';
       var html = '';
@@ -581,7 +597,7 @@ function loadJmaForecast(port) {
       if (minCode) loadTodayMin(minCode);
     })
     .catch(function(e) {
-      // CORSでブロックされた場合など
+      if (seq !== loadSeq) return;
       content.innerHTML =
         '<div style="text-align:center;color:#6b7280;padding:10px;font-size:13px;">' +
           '気象庁の予報データを取得できませんでした<br>' +
@@ -613,10 +629,12 @@ function jstInfo(iso) {
 
 // 今日0時から今までの最低気温（気象庁アメダスの実測）
 function loadTodayMin(code) {
+  var seq = loadSeq;
   var el = document.getElementById('todayMin');
   fetch(CURRENT_GAS_URL + '?mode=mintemp&code=' + code)
     .then(function(r) { return r.json(); })
     .then(function(d) {
+      if (seq !== loadSeq) return;
       if (d.kind !== 'mintemp' || !d.success) throw new Error(d.error || '実測なし');
       el.textContent = d.min.toFixed(1) + '°';
     })
@@ -668,6 +686,7 @@ function loadWarnings(port) {
 
 // ===== Weather =====
 function loadWeather(port) {
+  var seq = loadSeq;
   document.getElementById('weatherLoading').style.display = '';
   document.getElementById('weatherContent').style.display = 'none';
   document.getElementById('hourlyLoading').style.display = '';
@@ -687,6 +706,7 @@ function loadWeather(port) {
   fetch(url)
     .then(function(r) { return r.json(); })
     .then(function(data) {
+      if (seq !== loadSeq) return;
       var c = data.current;
       document.getElementById('wxIcon').textContent = wxCodeToEmoji(c.weather_code);
       document.getElementById('wxTemp').innerHTML = Math.round(c.temperature_2m) + '<span>℃</span>';
@@ -724,12 +744,15 @@ function loadWeather(port) {
       document.getElementById('hourlyContent').style.display = '';
     })
     .catch(function() {
+      if (seq !== loadSeq) return;
       document.getElementById('weatherLoading').textContent = '取得に失敗しました';
+      document.getElementById('hourlyLoading').textContent = '取得に失敗しました';
     });
 }
 
 // ===== Marine (wave, tide, current) =====
 function loadMarine(port) {
+  var seq = loadSeq;
   document.getElementById('marineLoading').style.display = '';
   document.getElementById('marineContent').style.display = 'none';
 
@@ -741,6 +764,7 @@ function loadMarine(port) {
   fetch(url)
     .then(function(r) { return r.json(); })
     .then(function(data) {
+      if (seq !== loadSeq) return;
       var h = data.hourly;
       if (!h) {
         document.getElementById('marineLoading').textContent = 'この地点の海況データはありません';
@@ -781,6 +805,7 @@ function loadMarine(port) {
       }
     })
     .catch(function() {
+      if (seq !== loadSeq) return;
       document.getElementById('marineLoading').textContent = '取得に失敗しました';
       if (!port.tide) document.getElementById('tideLoading').textContent = '取得に失敗しました';
     });
@@ -818,7 +843,8 @@ function renderKaihoCurrentData(result, containerId, loadingId, sourceUrl) {
     // メインの潮流表示
     html += '<div class="current-flow">';
     html += '<div class="current-arrow-box" style="background:#e3f2fd;">';
-    html += '<span style="transform:rotate(' + (dirDeg - 90) + 'deg);display:inline-block;">➤</span>';
+    // 流向が読み取れないときは、間違った向きを出さない
+    html += dirDeg === null ? '−' : '<span style="transform:rotate(' + (dirDeg - 90) + 'deg);display:inline-block;">➤</span>';
     html += '</div>';
     html += '<div class="current-detail-box">';
     html += '<div><span class="big-val" style="color:#0d47a1;">' + d.speed + '</span> <span class="big-unit">ノット</span></div>';
@@ -904,14 +930,14 @@ function loadBisanReal() {
 // 矢印の文字「➤」はもともと右（東）向きなので、回すときは90度引く
 // 日本語の方位テキストを角度に変換
 function dirTextToDeg(text) {
-  if (!text) return 0;
+  if (!text) return null;
   var map = {
     '北':0, '北北東':22.5, '北東':45, '東北東':67.5,
     '東':90, '東南東':112.5, '南東':135, '南南東':157.5,
     '南':180, '南南西':202.5, '南西':225, '西南西':247.5,
     '西':270, '西北西':292.5, '北西':315, '北北西':337.5
   };
-  return map[text] !== undefined ? map[text] : 0;
+  return map[text] !== undefined ? map[text] : null;
 }
 
 // ===== 大潮・中潮・小潮・長潮・若潮（旧暦の日付で決める方式） =====
@@ -1088,6 +1114,11 @@ function drawTideGraph(pts, events) {
 
 // Initial load
 loadAll(PORTS[currentPort]);
+
+// 開きっぱなしの画面に戻ってきたとき、10分以上たっていれば読み込み直す
+document.addEventListener('visibilitychange', function() {
+  if (!document.hidden && lastPort && Date.now() - lastLoaded > 10 * 60000) loadAll(lastPort);
+});
 </script>
 </body>
 </html>
