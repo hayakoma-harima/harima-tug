@@ -53,6 +53,8 @@ h1 { text-align: center; font-size: 20px; padding: 14px 0 10px; color: #0d47a1; 
 .warning-keikai { background: #fef3c7; color: #92400e; border-left: 4px solid #f59e0b; }
 .warning-chuui { background: #fef9c3; color: #854d0e; border-left: 4px solid #eab308; }
 .warning-special { background: #fce4ec; color: #b71c1c; border-left: 4px solid #ef4444; }
+.warning-kiken { background: #f3e8ff; color: #6b21a8; border-left: 4px solid #9333ea; }
+.warning-unknown { display: block; background: #fff7ed; color: #9a3412; text-align: center; font-weight: 600; line-height: 1.8; }
 .warning-none { background: #f0fdf4; color: #166534; text-align: center; font-weight: 500; }
 .warning-error { background: #f8fafc; color: #6b7280; text-align: center; font-weight: 400; font-size: 13px; }
 
@@ -262,72 +264,71 @@ canvas#tideCanvas { width: 100%; height: 200px; display: block; }
 
 <script>
 var PORTS = {
-  higashiharima: { name: '東播磨港', lat: 34.7267, lon: 134.8406, jmaPref: '280000', jmaArea: '播磨南東部' },
-  shikama:       { name: '姫路港（飾磨）', lat: 34.7867, lon: 134.6539, jmaPref: '280000', jmaArea: '播磨南西部' },
-  hirohata:      { name: '広畑港', lat: 34.7817, lon: 134.6228, jmaPref: '280000', jmaArea: '播磨南西部' },
-  mizushima:     { name: '水島港', lat: 34.4906, lon: 133.7356, jmaPref: '330000', jmaArea: '倉敷' }
+  higashiharima: { name: '東播磨港', lat: 34.7267, lon: 134.8406, jmaPref: '280000', jmaArea: '播磨南東部', city: '2821000', cityName: '加古川市' },
+  shikama:       { name: '姫路港（飾磨）', lat: 34.7867, lon: 134.6539, jmaPref: '280000', jmaArea: '播磨南西部', city: '2820100', cityName: '姫路市' },
+  hirohata:      { name: '広畑港', lat: 34.7817, lon: 134.6228, jmaPref: '280000', jmaArea: '播磨南西部', city: '2820100', cityName: '姫路市' },
+  mizushima:     { name: '水島港', lat: 34.4906, lon: 133.7356, jmaPref: '330000', jmaArea: '倉敷', city: '3320200', cityName: '倉敷市' }
 };
 
 // 主要港の海側座標辞書（検索で使う）
 var PORT_DICT = {
-  '丸亀': { name: '丸亀港', lat: 34.2900, lon: 133.7900, jmaPref: '370000', jmaArea: '' },
-  '丸亀港': { name: '丸亀港', lat: 34.2900, lon: 133.7900, jmaPref: '370000', jmaArea: '' },
-  '坂出': { name: '坂出港', lat: 34.3200, lon: 133.8600, jmaPref: '370000', jmaArea: '' },
-  '坂出港': { name: '坂出港', lat: 34.3200, lon: 133.8600, jmaPref: '370000', jmaArea: '' },
-  '高松': { name: '高松港', lat: 34.3550, lon: 134.0500, jmaPref: '370000', jmaArea: '' },
-  '高松港': { name: '高松港', lat: 34.3550, lon: 134.0500, jmaPref: '370000', jmaArea: '' },
-  '神戸': { name: '神戸港', lat: 34.6600, lon: 135.2000, jmaPref: '280000', jmaArea: '阪神' },
-  '神戸港': { name: '神戸港', lat: 34.6600, lon: 135.2000, jmaPref: '280000', jmaArea: '阪神' },
-  '大阪': { name: '大阪港', lat: 34.6350, lon: 135.4200, jmaPref: '270000', jmaArea: '' },
-  '大阪港': { name: '大阪港', lat: 34.6350, lon: 135.4200, jmaPref: '270000', jmaArea: '' },
-  '横浜': { name: '横浜港', lat: 35.4400, lon: 139.6500, jmaPref: '140000', jmaArea: '' },
-  '横浜港': { name: '横浜港', lat: 35.4400, lon: 139.6500, jmaPref: '140000', jmaArea: '' },
-  '名古屋': { name: '名古屋港', lat: 35.0600, lon: 136.8800, jmaPref: '230000', jmaArea: '' },
-  '名古屋港': { name: '名古屋港', lat: 35.0600, lon: 136.8800, jmaPref: '230000', jmaArea: '' },
-  '福山': { name: '福山港', lat: 34.4300, lon: 133.3900, jmaPref: '340000', jmaArea: '' },
-  '福山港': { name: '福山港', lat: 34.4300, lon: 133.3900, jmaPref: '340000', jmaArea: '' },
-  '呉': { name: '呉港', lat: 34.2300, lon: 132.5600, jmaPref: '340000', jmaArea: '' },
-  '呉港': { name: '呉港', lat: 34.2300, lon: 132.5600, jmaPref: '340000', jmaArea: '' },
-  '徳島': { name: '徳島港', lat: 34.0500, lon: 134.5900, jmaPref: '360000', jmaArea: '' },
-  '徳島港': { name: '徳島港', lat: 34.0500, lon: 134.5900, jmaPref: '360000', jmaArea: '' },
-  '小松島': { name: '小松島港', lat: 34.0000, lon: 134.5900, jmaPref: '360000', jmaArea: '' },
-  '小松島港': { name: '小松島港', lat: 34.0000, lon: 134.5900, jmaPref: '360000', jmaArea: '' },
-  '相生': { name: '相生港', lat: 34.7900, lon: 134.4700, jmaPref: '280000', jmaArea: '播磨南西部' },
-  '相生港': { name: '相生港', lat: 34.7900, lon: 134.4700, jmaPref: '280000', jmaArea: '播磨南西部' },
-  '日生': { name: '日生港', lat: 34.7200, lon: 134.2600, jmaPref: '330000', jmaArea: '' },
-  '日生港': { name: '日生港', lat: 34.7200, lon: 134.2600, jmaPref: '330000', jmaArea: '' },
-  '宇野': { name: '宇野港', lat: 34.4800, lon: 133.9500, jmaPref: '330000', jmaArea: '' },
-  '宇野港': { name: '宇野港', lat: 34.4800, lon: 133.9500, jmaPref: '330000', jmaArea: '' },
-  '多度津': { name: '多度津港', lat: 34.2700, lon: 133.7500, jmaPref: '370000', jmaArea: '' },
-  '多度津港': { name: '多度津港', lat: 34.2700, lon: 133.7500, jmaPref: '370000', jmaArea: '' },
-  '東京': { name: '東京港', lat: 35.6200, lon: 139.7700, jmaPref: '130000', jmaArea: '' },
-  '東京港': { name: '東京港', lat: 35.6200, lon: 139.7700, jmaPref: '130000', jmaArea: '' },
-  '博多': { name: '博多港', lat: 33.6100, lon: 130.3900, jmaPref: '400000', jmaArea: '' },
-  '博多港': { name: '博多港', lat: 33.6100, lon: 130.3900, jmaPref: '400000', jmaArea: '' },
-  '北九州': { name: '北九州港', lat: 33.9400, lon: 130.9300, jmaPref: '400000', jmaArea: '' },
-  '北九州港': { name: '北九州港', lat: 33.9400, lon: 130.9300, jmaPref: '400000', jmaArea: '' },
-  '下関': { name: '下関港', lat: 33.9500, lon: 130.9400, jmaPref: '350000', jmaArea: '' },
-  '下関港': { name: '下関港', lat: 33.9500, lon: 130.9400, jmaPref: '350000', jmaArea: '' }
+  '丸亀': { name: '丸亀港', lat: 34.2900, lon: 133.7900, jmaPref: '370000', jmaArea: '', city: '3720200', cityName: '丸亀市' },
+  '丸亀港': { name: '丸亀港', lat: 34.2900, lon: 133.7900, jmaPref: '370000', jmaArea: '', city: '3720200', cityName: '丸亀市' },
+  '坂出': { name: '坂出港', lat: 34.3200, lon: 133.8600, jmaPref: '370000', jmaArea: '', city: '3720300', cityName: '坂出市' },
+  '坂出港': { name: '坂出港', lat: 34.3200, lon: 133.8600, jmaPref: '370000', jmaArea: '', city: '3720300', cityName: '坂出市' },
+  '高松': { name: '高松港', lat: 34.3550, lon: 134.0500, jmaPref: '370000', jmaArea: '', city: '3720100', cityName: '高松市' },
+  '高松港': { name: '高松港', lat: 34.3550, lon: 134.0500, jmaPref: '370000', jmaArea: '', city: '3720100', cityName: '高松市' },
+  '神戸': { name: '神戸港', lat: 34.6600, lon: 135.2000, jmaPref: '280000', jmaArea: '阪神', city: '2810000', cityName: '神戸市' },
+  '神戸港': { name: '神戸港', lat: 34.6600, lon: 135.2000, jmaPref: '280000', jmaArea: '阪神', city: '2810000', cityName: '神戸市' },
+  '大阪': { name: '大阪港', lat: 34.6350, lon: 135.4200, jmaPref: '270000', jmaArea: '', city: '2710000', cityName: '大阪市' },
+  '大阪港': { name: '大阪港', lat: 34.6350, lon: 135.4200, jmaPref: '270000', jmaArea: '', city: '2710000', cityName: '大阪市' },
+  '横浜': { name: '横浜港', lat: 35.4400, lon: 139.6500, jmaPref: '140000', jmaArea: '', city: '1410000', cityName: '横浜市' },
+  '横浜港': { name: '横浜港', lat: 35.4400, lon: 139.6500, jmaPref: '140000', jmaArea: '', city: '1410000', cityName: '横浜市' },
+  '名古屋': { name: '名古屋港', lat: 35.0600, lon: 136.8800, jmaPref: '230000', jmaArea: '', city: '2310000', cityName: '名古屋市' },
+  '名古屋港': { name: '名古屋港', lat: 35.0600, lon: 136.8800, jmaPref: '230000', jmaArea: '', city: '2310000', cityName: '名古屋市' },
+  '福山': { name: '福山港', lat: 34.4300, lon: 133.3900, jmaPref: '340000', jmaArea: '', city: '3420700', cityName: '福山市' },
+  '福山港': { name: '福山港', lat: 34.4300, lon: 133.3900, jmaPref: '340000', jmaArea: '', city: '3420700', cityName: '福山市' },
+  '呉': { name: '呉港', lat: 34.2300, lon: 132.5600, jmaPref: '340000', jmaArea: '', city: '3420200', cityName: '呉市' },
+  '呉港': { name: '呉港', lat: 34.2300, lon: 132.5600, jmaPref: '340000', jmaArea: '', city: '3420200', cityName: '呉市' },
+  '徳島': { name: '徳島港', lat: 34.0500, lon: 134.5900, jmaPref: '360000', jmaArea: '', city: '3620100', cityName: '徳島市' },
+  '徳島港': { name: '徳島港', lat: 34.0500, lon: 134.5900, jmaPref: '360000', jmaArea: '', city: '3620100', cityName: '徳島市' },
+  '小松島': { name: '小松島港', lat: 34.0000, lon: 134.5900, jmaPref: '360000', jmaArea: '', city: '3620300', cityName: '小松島市' },
+  '小松島港': { name: '小松島港', lat: 34.0000, lon: 134.5900, jmaPref: '360000', jmaArea: '', city: '3620300', cityName: '小松島市' },
+  '相生': { name: '相生港', lat: 34.7900, lon: 134.4700, jmaPref: '280000', jmaArea: '播磨南西部', city: '2820800', cityName: '相生市' },
+  '相生港': { name: '相生港', lat: 34.7900, lon: 134.4700, jmaPref: '280000', jmaArea: '播磨南西部', city: '2820800', cityName: '相生市' },
+  '日生': { name: '日生港', lat: 34.7200, lon: 134.2600, jmaPref: '330000', jmaArea: '', city: '3321100', cityName: '備前市' },
+  '日生港': { name: '日生港', lat: 34.7200, lon: 134.2600, jmaPref: '330000', jmaArea: '', city: '3321100', cityName: '備前市' },
+  '宇野': { name: '宇野港', lat: 34.4800, lon: 133.9500, jmaPref: '330000', jmaArea: '', city: '3320400', cityName: '玉野市' },
+  '宇野港': { name: '宇野港', lat: 34.4800, lon: 133.9500, jmaPref: '330000', jmaArea: '', city: '3320400', cityName: '玉野市' },
+  '多度津': { name: '多度津港', lat: 34.2700, lon: 133.7500, jmaPref: '370000', jmaArea: '', city: '3740400', cityName: '多度津町' },
+  '多度津港': { name: '多度津港', lat: 34.2700, lon: 133.7500, jmaPref: '370000', jmaArea: '', city: '3740400', cityName: '多度津町' },
+  '東京': { name: '東京港', lat: 35.6200, lon: 139.7700, jmaPref: '130000', jmaArea: '', city: '1310300', cityName: '港区' },
+  '東京港': { name: '東京港', lat: 35.6200, lon: 139.7700, jmaPref: '130000', jmaArea: '', city: '1310300', cityName: '港区' },
+  '博多': { name: '博多港', lat: 33.6100, lon: 130.3900, jmaPref: '400000', jmaArea: '', city: '4013000', cityName: '福岡市' },
+  '博多港': { name: '博多港', lat: 33.6100, lon: 130.3900, jmaPref: '400000', jmaArea: '', city: '4013000', cityName: '福岡市' },
+  '北九州': { name: '北九州港', lat: 33.9400, lon: 130.9300, jmaPref: '400000', jmaArea: '', city: '4010000', cityName: '北九州市' },
+  '北九州港': { name: '北九州港', lat: 33.9400, lon: 130.9300, jmaPref: '400000', jmaArea: '', city: '4010000', cityName: '北九州市' },
+  '下関': { name: '下関港', lat: 33.9500, lon: 130.9400, jmaPref: '350000', jmaArea: '', city: '3520100', cityName: '下関市' },
+  '下関港': { name: '下関港', lat: 33.9500, lon: 130.9400, jmaPref: '350000', jmaArea: '', city: '3520100', cityName: '下関市' }
 };
 
 var currentPort = 'higashiharima';
 
-// GAS Web App URL（注意報取得用）
-var WARNING_GAS_URL = 'https://script.google.com/macros/s/AKfycbwD3X4ell7Rak-RtbubhdMyrpF9cb5ZHafpG8QyVoqXjHuq21h2ySPWx5WMElcOwwvUgA/exec';
-
 // GAS Web App URL（明石海峡 潮流取得用） ※デプロイ後にURLを貼り替える
 var CURRENT_GAS_URL = 'https://script.google.com/macros/s/AKfycbz102lZyxJV3Z4NcylXU250ovVFHDFAHJ2UnHAX2nR7hbrsvKFXeHkQFhm83jDngwCnxw/exec';
 
-// Warning type names
+// 注意報・警報の名前（2026年5月末からの新しい体系）
 var WARNING_NAMES = {
-  '02': '暴風警報', '03': '大雨警報', '04': '洪水警報', '05': '暴風雪警報',
-  '06': '大雪警報', '07': '波浪警報', '08': '高潮警報', '09': '高潮特別警報',
-  '10': '大雨注意報', '12': '大雪注意報', '13': '風雪注意報', '14': '雷注意報',
-  '15': '強風注意報', '16': '波浪注意報', '17': '融雪注意報', '18': '洪水注意報',
-  '19': '高潮注意報', '20': '濃霧注意報', '21': '乾燥注意報', '22': 'なだれ注意報',
-  '23': '低温注意報', '24': '霜注意報', '25': '着氷注意報', '26': '着雪注意報',
-  '32': '暴風特別警報', '33': '大雨特別警報', '35': '暴風雪特別警報',
-  '36': '大雪特別警報', '37': '波浪特別警報'
+  '33': 'レベル5大雨特別警報', '43': 'レベル4大雨危険警報', '03': 'レベル3大雨警報', '10': 'レベル2大雨注意報',
+  '39': 'レベル5土砂災害特別警報', '49': 'レベル4土砂災害危険警報', '09': 'レベル3土砂災害警報', '29': 'レベル2土砂災害注意報',
+  '34': 'レベル5氾濫特別警報', '44': 'レベル4氾濫危険警報', '04': 'レベル3氾濫警報', '18': 'レベル2氾濫注意報',
+  '38': 'レベル5高潮特別警報', '48': 'レベル4高潮危険警報', '08': 'レベル3高潮警報', '19': 'レベル2高潮注意報',
+  '35': '暴風特別警報', '05': '暴風警報', '15': '強風注意報',
+  '32': '暴風雪特別警報', '02': '暴風雪警報', '13': '風雪注意報',
+  '37': '波浪特別警報', '07': '波浪警報', '16': '波浪注意報',
+  '36': '大雪特別警報', '06': '大雪警報', '12': '大雪注意報',
+  '14': '雷注意報', '17': '融雪注意報', '20': '濃霧注意報', '21': '乾燥注意報', '22': 'なだれ注意報',
+  '23': '低温注意報', '24': '霜注意報', '25': '着氷注意報', '26': '着雪注意報'
 };
 
 function wxCodeToEmoji(code) {
@@ -626,65 +627,46 @@ function loadTodayMin(code) {
 }
 
 // ===== Warnings (JMA) =====
+var warningSeq = 0;
 function loadWarnings(port) {
-  document.getElementById('warningLoading').style.display = '';
-  document.getElementById('warningContent').style.display = 'none';
+  var seq = ++warningSeq;
+  var container = document.getElementById('warningContent');
+  var loading = document.getElementById('warningLoading');
+  var link = '<a href="https://www.jma.go.jp/bosai/warning/" target="_blank" rel="noopener" style="color:#1976d2;">気象庁で確認</a>';
+  loading.style.display = '';
+  container.style.display = 'none';
 
-  if (!port.jmaPref) {
-    document.getElementById('warningContent').innerHTML = '<div class="warning-error">この地点の注意報データは取得できません</div>';
-    document.getElementById('warningContent').style.display = '';
-    document.getElementById('warningLoading').style.display = 'none';
-    return;
+  function show(html) {
+    if (seq !== warningSeq) return; // 読み込み中に港を切り替えた場合、前の港の結果は出さない
+    container.innerHTML = html;
+    container.style.display = '';
+    loading.style.display = 'none';
   }
+  // 取れないときは「発表されていません」とは絶対に出さない
+  function unknown() {
+    show('<div class="warning-banner warning-unknown">❓ 注意報・警報を確認できません<br>' + link + '</div>');
+  }
+  if (!port.jmaPref || !port.city) { unknown(); return; }
 
-  // GAS経由で気象庁の注意報を取得（直接fetchだとCORSでブロックされる）
-  var gasUrl = WARNING_GAS_URL + '?pref=' + port.jmaPref;
-  fetch(gasUrl)
+  fetch(CURRENT_GAS_URL + '?mode=warning&pref=' + port.jmaPref + '&city=' + port.city)
     .then(function(r) { return r.json(); })
-    .then(function(data) {
-      var container = document.getElementById('warningContent');
-      container.innerHTML = '';
-
-      if (!data.success) {
-        container.innerHTML = '<div class="warning-error">注意報の取得に失敗しました（<a href="https://www.jma.go.jp/bosai/warning/" target="_blank" style="color:#1976d2;">気象庁で確認</a>）</div>';
-        container.style.display = '';
-        document.getElementById('warningLoading').style.display = 'none';
-        return;
-      }
-
-      var warnings = data.warnings || [];
-      // エリアでフィルタ
-      var filtered = warnings.filter(function(w) {
-        if (!port.jmaArea) return true;
-        return w.area.indexOf(port.jmaArea) >= 0 || port.jmaArea.indexOf(w.area) >= 0 || port.name.indexOf(w.area) >= 0;
-      });
-
-      if (filtered.length === 0) {
-        container.innerHTML = '<div class="warning-banner warning-none">✅ 現在、注意報・警報は発表されていません</div>';
-      } else {
-        var seen = {};
-        filtered.forEach(function(w) {
-          var name = WARNING_NAMES[w.code] || ('警報/注意報 ' + w.code);
-          if (!seen[name]) {
-            seen[name] = true;
-            var cls = 'warning-chuui';
-            if (name.indexOf('特別警報') >= 0) cls = 'warning-special';
-            else if (name.indexOf('警報') >= 0) cls = 'warning-keikai';
-            container.innerHTML += '<div class="warning-banner ' + cls + '">⚠️ ' + name +
-              '<span style="font-size:12px;font-weight:400;margin-left:8px;">（' + w.area + '）</span></div>';
-          }
-        });
-      }
-
-      container.style.display = '';
-      document.getElementById('warningLoading').style.display = 'none';
+    .then(function(d) {
+      if (d.kind !== 'warning' || !d.success || d.city !== port.city || !Array.isArray(d.codes)) throw new Error(d.error || '形式違い');
+      var list = d.codes.map(function(c) {
+        var name = WARNING_NAMES[c] || '種類不明の注意報・警報（' + (/^\d+$/.test(c) ? c : '-') + '）';
+        var rank = name.indexOf('特別警報') >= 0 ? 4 : name.indexOf('危険警報') >= 0 ? 3 : /注意報$/.test(name) ? 1 : 2;
+        return { name: name, rank: rank };
+      }).sort(function(a, b) { return b.rank - a.rank; });
+      var cls = ['', 'warning-chuui', 'warning-keikai', 'warning-kiken', 'warning-special'];
+      var html = list.length === 0
+        ? '<div class="warning-banner warning-none">✅ 現在、注意報・警報は発表されていません</div>'
+        : list.map(function(w) { return '<div class="warning-banner ' + cls[w.rank] + '">⚠️ ' + w.name + '</div>'; }).join('');
+      var t = new Date(new Date(d.reportDatetime).getTime() + 9 * 3600000);
+      html += '<div style="text-align:right; font-size:12px; color:#6b7280; margin-top:8px;">' + port.cityName + '｜気象庁の最終発表 ' +
+        (t.getUTCMonth() + 1) + '/' + t.getUTCDate() + ' ' + t.getUTCHours() + ':' + ('0' + t.getUTCMinutes()).slice(-2) + '　' + link + '</div>';
+      show(html);
     })
-    .catch(function(e) {
-      var container = document.getElementById('warningContent');
-      container.innerHTML = '<div class="warning-error">注意報の取得に失敗しました（<a href="https://www.jma.go.jp/bosai/warning/" target="_blank" style="color:#1976d2;">気象庁で確認</a>）</div>';
-      container.style.display = '';
-      document.getElementById('warningLoading').style.display = 'none';
-    });
+    .catch(function(e) { console.error(e); unknown(); });
 }
 
 // ===== Weather =====
