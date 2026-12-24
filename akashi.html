@@ -221,6 +221,9 @@
     line-height: 1.6;
   }
   .ship-route { color: #1a1d23; font-weight: 700; }
+  .ship-route.bisan { display: flex; align-items: flex-start; gap: 8px; flex-basis: 100%; }
+  .point { display: flex; flex-direction: column; min-width: 0; }
+  .berth-name { font-size: 14px; font-weight: 600; color: #374151; line-height: 1.4; }
 
   /* ===== 空・読み込み ===== */
   .empty, .loading {
@@ -371,6 +374,35 @@ var SOURCE_CONFIG = {
   }
 };
 
+// ===== 水島港岸壁略号対照表（備讃瀬戸海上交通センター） =====
+var BERTH_NAMES = {
+  AOC: '岡山化成', ASA: 'サノヤス・ヒシノ明昌水島製造所',
+  ASE: '塩生埠頭（瀬戸埠頭）Aバース', ASO: '瀬戸埠頭 その他バース',
+  MA3: 'ENEOS-A 第3号桟橋', MA5: 'ENEOS-A 第5号桟橋', MA6: 'ENEOS-A 第6号桟橋', MA9: 'ENEOS-A 第9号桟橋',
+  MAC: '旭化成C7・C8桟橋',
+  MB1: 'ENEOS-B 原油1号桟橋', MB2: 'ENEOS-B 原油2号桟橋', MB4: 'ENEOS-B 出荷4号桟橋',
+  MBL: 'ENEOS-B LPG桟橋', MBO: 'ENEOS-B その他桟橋',
+  MEO: '港奥部東側 その他岸壁',
+  MKC: 'JFE C岸壁', MKD: 'JFE D岸壁', MKE: 'JFE E岸壁', MKF: 'JFE F岸壁', MKG: 'JFE G岸壁',
+  MKO: 'JFE その他岸壁（高梁川除く）',
+  MMC: '三菱ケミカル水島1号～6号桟橋', MPG: 'パシフィックグレーンセンター桟橋',
+  MTA: '東京製鉄A桟橋', MTB: '東京製鉄B桟橋', MTC: '東京製鉄C桟橋', MTO: '徳山セメント',
+  MW1: '西公共埠頭1号', MW2: '西公共埠頭2号', MWO: '港奥部西側 その他岸壁',
+  MYO: '呼松水路（旭化成B1桟橋等）', TH: 'JFE T岸壁（高梁川岸壁）', TS: '玉島地区'
+};
+
+// 略号 → 岸壁名。MKDe のように後ろに小文字が付くものは MKD として引く
+function berthName(code) {
+  var m = String(code || '').trim().match(/^([A-Z][A-Z0-9]{1,2})[a-z]*$/);
+  return (m && BERTH_NAMES[m[1]]) || '';
+}
+
+function pointHtml(code) {
+  var name = berthName(code);
+  return '<span class="point"><span>' + escHtml(code) + '</span>' +
+    (name ? '<span class="berth-name">(' + escHtml(name) + ')</span>' : '') + '</span>';
+}
+
 var currentSource = 'osaka';
 var allShips = [];
 var currentPort = '全部';
@@ -455,10 +487,12 @@ function loadData() {
   var btn = document.getElementById('refreshBtn');
   btn.classList.add('spinning');
   var cfg = SOURCE_CONFIG[currentSource];
+  var requested = currentSource;
 
   fetch(cfg.fetchUrl)
     .then(function(r) { return r.json(); })
     .then(function(data) {
+      if (requested !== currentSource) return; // 読み込み中に切り替えた場合、古い方は使わない
       btn.classList.remove('spinning');
       document.getElementById('errorBar').classList.remove('show');
 
@@ -494,6 +528,7 @@ function renderShips() {
   var cfg = SOURCE_CONFIG[currentSource];
 
   var filtered = allShips.filter(function(s) {
+    if (cfg.ports.indexOf(s.targetPort) < 0) return false; // 対象港に寄らない通過船は出さない
     if (currentPort !== '全部' && s.targetPort !== currentPort) return false;
     if (currentDir !== '全部' && s.direction !== currentDir) return false;
     return true;
@@ -567,7 +602,11 @@ function renderShips() {
       html += '<span>' + escHtml(s.type) + '</span>';
       if (s.length) html += '<span>' + escHtml(s.length) + 'm</span>';
       if (s.tonnage) html += '<span>' + escHtml(s.tonnage) + 'GT</span>';
-      html += '<span class="ship-route">' + escHtml(s.origin) + ' → ' + escHtml(s.destination) + '</span>';
+      if (currentSource === 'bisan') {
+        html += '<span class="ship-route bisan">' + pointHtml(s.origin) + '<span>→</span>' + pointHtml(s.destination) + '</span>';
+      } else {
+        html += '<span class="ship-route">' + escHtml(s.origin) + ' → ' + escHtml(s.destination) + '</span>';
+      }
       html += '</div>';
 
       html += '</div>';
