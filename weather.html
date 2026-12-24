@@ -467,6 +467,7 @@ function loadJmaForecast(port) {
     .then(function(r) { return r.json(); })
     .then(function(data) {
       var ts0 = data[0].timeSeries;
+      var minCode = '';
       var html = '';
 
       // --- 天気・風 ---
@@ -538,6 +539,7 @@ function loadJmaForecast(port) {
           if (tempArea.temps && tempArea.temps.length > 0) {
             // 0時＝朝の最低、9時＝日中の最高。順番ではなく日時で見分ける
             var tempHtml = '';
+            var hasTodayMin = false;
             for (var i = 0; i < tempArea.temps.length; i++) {
               if (tempArea.temps[i] === '' || !tempSeries.timeDefines[i]) continue;
               var td = jstInfo(tempSeries.timeDefines[i]);
@@ -545,10 +547,18 @@ function loadJmaForecast(port) {
               var isMin = td.hour === 0;
               // 今日の最低は、5時・11時の発表では最高と同じ数字が入るため出さない
               if (isMin && jstInfo(data[0].reportDatetime).date === td.date) continue;
+              if (isMin && td.diff === 0) hasTodayMin = true;
               tempHtml += '<div style="background:' + (isMin ? '#e3f2fd' : '#fff3e0') + '; border-radius:8px; padding:10px 14px; text-align:center; flex:1; min-width:60px;">';
               tempHtml += '<div style="font-size:12px; color:#6b7280;">' + td.label + (isMin ? '最低' : '最高') + '</div>';
               tempHtml += '<div style="font-size:22px; font-weight:700; color:' + (isMin ? '#1565c0' : '#e65100') + ';">' + tempArea.temps[i] + '°</div>';
               tempHtml += '</div>';
+            }
+            // 今日の最低が予報に無いときは、今朝の実測を出す
+            if (!hasTodayMin && /^[0-9]{5}$/.test(tempArea.area.code || '')) {
+              minCode = tempArea.area.code;
+              tempHtml = '<div style="background:#e3f2fd; border-radius:8px; padding:10px 6px; text-align:center; flex:1; min-width:60px;">' +
+                '<div style="font-size:12px; color:#6b7280;">今日最低<br>（実測）</div>' +
+                '<div id="todayMin" style="font-size:22px; font-weight:700; color:#1565c0;">…</div></div>' + tempHtml;
             }
             if (tempHtml) {
               html += '<div style="margin-top:12px; font-size:13px; font-weight:600; color:#6b7280; margin-bottom:6px;">🌡 気温（' + tempArea.area.name + '）</div>';
@@ -570,6 +580,7 @@ function loadJmaForecast(port) {
       content.innerHTML = html;
       loading.style.display = 'none';
       content.style.display = '';
+      if (minCode) loadTodayMin(minCode);
     })
     .catch(function(e) {
       // CORSでブロックされた場合など
@@ -600,6 +611,18 @@ function jstInfo(iso) {
     diff: diff, hour: t.getUTCHours(), date: (t.getUTCMonth() + 1) + '/' + t.getUTCDate(),
     label: diff === 0 ? '今日' : diff === 1 ? '明日' : diff === 2 ? '明後日' : ''
   };
+}
+
+// 今日0時から今までの最低気温（気象庁アメダスの実測）
+function loadTodayMin(code) {
+  var el = document.getElementById('todayMin');
+  fetch(CURRENT_GAS_URL + '?mode=mintemp&code=' + code)
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (d.kind !== 'mintemp' || !d.success) throw new Error(d.error || '実測なし');
+      el.textContent = d.min.toFixed(1) + '°';
+    })
+    .catch(function(e) { el.textContent = '--'; console.error(e); });
 }
 
 // ===== Warnings (JMA) =====
