@@ -471,23 +471,16 @@ function loadJmaForecast(port) {
 
       // --- 天気・風 ---
       var wxSeries = ts0[0];
-      var matchArea = null;
-      for (var i = 0; i < wxSeries.areas.length; i++) {
-        var aName = wxSeries.areas[i].area.name;
-        if (aName.indexOf(port.jmaArea) >= 0 || port.jmaArea.indexOf(aName) >= 0) {
-          matchArea = wxSeries.areas[i];
-          break;
-        }
-      }
+      var matchArea = pickForecastArea(wxSeries.areas);
 
       if (matchArea) {
         var times = wxSeries.timeDefines;
         html += '<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">';
-        for (var i = 0; i < Math.min(times.length, 2); i++) {
-          var t = new Date(times[i]);
-          var dayLabel = (i === 0) ? '今日' : '明日';
-          var month = t.getMonth() + 1;
-          var day = t.getDate();
+        var shownDays = 0;
+        for (var i = 0; i < times.length && shownDays < 2; i++) {
+          var d = jstInfo(times[i]);
+          if (d.diff < 0) continue; // 日付が変わったあとは、過ぎた日の予報を出さない
+          shownDays++;
           var wxCode = matchArea.weatherCodes ? matchArea.weatherCodes[i] : '';
           var wxText = matchArea.weathers ? matchArea.weathers[i] : '';
           var windText = matchArea.winds ? matchArea.winds[i] : '';
@@ -496,7 +489,7 @@ function loadJmaForecast(port) {
           windText = windText.replace(/\s+/g, ' ').trim();
 
           html += '<div style="background:#f0f7ff; border-radius:10px; padding:14px; text-align:center;">';
-          html += '<div style="font-size:13px; color:#6b7280; font-weight:600;">' + dayLabel + '（' + month + '/' + day + '）</div>';
+          html += '<div style="font-size:13px; color:#6b7280; font-weight:600;">' + d.label + '（' + d.date + '）</div>';
           html += '<div style="font-size:36px; margin:6px 0;">' + jmaWeatherEmoji(wxCode) + '</div>';
           html += '<div style="font-size:15px; font-weight:600; color:#1a2a3a;">' + wxText + '</div>';
           if (windText) html += '<div style="font-size:13px; color:#6b7280; margin-top:4px;">🌬 ' + windText + '</div>';
@@ -508,14 +501,7 @@ function loadJmaForecast(port) {
       // --- 降水確率 ---
       if (ts0.length > 1) {
         var popSeries = ts0[1];
-        var popArea = null;
-        for (var i = 0; i < popSeries.areas.length; i++) {
-          var aName = popSeries.areas[i].area.name;
-          if (aName.indexOf(port.jmaArea) >= 0 || port.jmaArea.indexOf(aName) >= 0) {
-            popArea = popSeries.areas[i];
-            break;
-          }
-        }
+        var popArea = pickForecastArea(popSeries.areas);
         if (popArea && popArea.pops) {
           html += '<div style="margin-top:12px;">';
           html += '<div style="font-size:13px; font-weight:600; color:#6b7280; margin-bottom:6px;">☔ 降水確率</div>';
@@ -550,18 +536,24 @@ function loadJmaForecast(port) {
           // 気温は観測地点名で返ってくるので、最初の地点を使う
           var tempArea = tempSeries.areas[0];
           if (tempArea.temps && tempArea.temps.length > 0) {
-            html += '<div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">';
-            var tempLabels = ['最低', '最高', '明日最低', '明日最高'];
-            var tempColors = ['#1565c0', '#e65100', '#1565c0', '#e65100'];
-            var tempBgs = ['#e3f2fd', '#fff3e0', '#e3f2fd', '#fff3e0'];
-            for (var i = 0; i < Math.min(tempArea.temps.length, 4); i++) {
-              if (tempArea.temps[i] === '') continue;
-              html += '<div style="background:' + tempBgs[i] + '; border-radius:8px; padding:10px 14px; text-align:center; flex:1; min-width:60px;">';
-              html += '<div style="font-size:11px; color:#9ca3af;">🌡 ' + tempLabels[i] + '</div>';
-              html += '<div style="font-size:22px; font-weight:700; color:' + tempColors[i] + ';">' + tempArea.temps[i] + '°</div>';
-              html += '</div>';
+            // 0時＝朝の最低、9時＝日中の最高。順番ではなく日時で見分ける
+            var tempHtml = '';
+            for (var i = 0; i < tempArea.temps.length; i++) {
+              if (tempArea.temps[i] === '' || !tempSeries.timeDefines[i]) continue;
+              var td = jstInfo(tempSeries.timeDefines[i]);
+              if (td.diff < 0 || (td.hour !== 0 && td.hour !== 9)) continue;
+              var isMin = td.hour === 0;
+              // 今日の最低は、5時・11時の発表では最高と同じ数字が入るため出さない
+              if (isMin && jstInfo(data[0].reportDatetime).date === td.date) continue;
+              tempHtml += '<div style="background:' + (isMin ? '#e3f2fd' : '#fff3e0') + '; border-radius:8px; padding:10px 14px; text-align:center; flex:1; min-width:60px;">';
+              tempHtml += '<div style="font-size:12px; color:#6b7280;">' + td.label + (isMin ? '最低' : '最高') + '</div>';
+              tempHtml += '<div style="font-size:22px; font-weight:700; color:' + (isMin ? '#1565c0' : '#e65100') + ';">' + tempArea.temps[i] + '°</div>';
+              tempHtml += '</div>';
             }
-            html += '</div>';
+            if (tempHtml) {
+              html += '<div style="margin-top:12px; font-size:13px; font-weight:600; color:#6b7280; margin-bottom:6px;">🌡 気温（' + tempArea.area.name + '）</div>';
+              html += '<div style="display:flex; gap:10px; flex-wrap:wrap;">' + tempHtml + '</div>';
+            }
           }
         }
       }
@@ -589,6 +581,25 @@ function loadJmaForecast(port) {
       loading.style.display = 'none';
       content.style.display = '';
     });
+}
+
+// 予報の区域を選ぶ。天気予報は「南部・北部」の単位なので、4港はすべて南部
+function pickForecastArea(areas) {
+  for (var i = 0; i < areas.length; i++) {
+    if (areas[i].area.name === '南部') return areas[i];
+  }
+  return null;
+}
+
+// 気象庁の日時（日本時間）を、今日・明日と時刻に直す
+function jstInfo(iso) {
+  var t = new Date(new Date(iso).getTime() + 9 * 3600000);
+  var now = new Date(Date.now() + 9 * 3600000);
+  var diff = Math.floor(t.getTime() / 86400000) - Math.floor(now.getTime() / 86400000);
+  return {
+    diff: diff, hour: t.getUTCHours(), date: (t.getUTCMonth() + 1) + '/' + t.getUTCDate(),
+    label: diff === 0 ? '今日' : diff === 1 ? '明日' : diff === 2 ? '明後日' : ''
+  };
 }
 
 // ===== Warnings (JMA) =====
