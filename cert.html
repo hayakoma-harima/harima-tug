@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <title>免状・手帳・健診 記入</title>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -15,7 +16,7 @@
   .dates { padding-bottom: 4px; }
   .cert { display: block; }
   .cert .row1 { display: flex; justify-content: space-between; align-items: center; }
-  .cert .nt { font-size: 12px; color: #6b7280; margin-top: 6px; }
+  .cert .nt { font-size: 14px; color: #4b5563; margin-top: 6px; }
   .cert.alert .nt { color: #a32d2d; }
 </style>
 </head>
@@ -61,12 +62,17 @@
       res.names.map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
     try { var last = localStorage.getItem('certName'); if (last && res.names.indexOf(last) >= 0) { sel.value = last; loadMine(); } } catch (e) {}
   }).catch(function (err) {
-    sel.innerHTML = '<option value="">読み込めませんでした</option>';
+    sel.innerHTML = '<option value="">読み込めませんでした。電波を確認して開き直してください</option>';
   });
 
   sel.onchange = function () {
     try { localStorage.setItem('certName', sel.value); } catch (e) {}
     TYPES = [];   // 名前を変えたら記入欄を作り直す
+    ['recMsg', 'mailMsg'].forEach(function (id) { document.getElementById(id).className = 'msg'; });
+    document.getElementById('memo').value = '';
+    document.getElementById('mail').value = '';
+    document.getElementById('types').innerHTML = '';
+    document.getElementById('curMail').innerHTML = '';
     loadMine();
   };
 
@@ -76,6 +82,7 @@
     document.getElementById('main').style.display = 'block';
     document.getElementById('certs').innerHTML = '<div class="note">読み込み中…</div>';
     apiGet({ action: 'mine', name: name }).then(function (res) {
+      if (sel.value !== name) return;   // 読み込み中に名前を変えたら、前の人の分は出さない
       var m = res.mine;
       // 種類の頭ごとに、記入済みのものだけ出す。どれも無ければ頭の名前で1つだけ
       var show = [];
@@ -97,6 +104,7 @@
         ? '今の宛先：<b>' + esc(m.email) + '</b>（変えるときは下に入れて「登録」）'
         : '<span style="color:#b91c1c;font-weight:700;">まだ登録されていません。</span>登録すると期限が近づいたときにメールが届きます。';
     }).catch(function (err) {
+      if (sel.value !== name) return;
       document.getElementById('certs').innerHTML = '<div class="note">読み込めませんでした（' + esc(err.message) + '）</div>';
     });
   }
@@ -147,6 +155,17 @@
     document.getElementById('tp' + i).classList.toggle('on', on);
   }
 
+  // 送れた種類は記入欄を空にする（途中で失敗して押し直しても、二重に記録されない）
+  function clearType(type) {
+    var i = TYPES.indexOf(type);
+    if (i < 0) return;
+    document.getElementById('ck' + i).checked = false;
+    document.getElementById('tk' + i).value = '';
+    document.getElementById('nx' + i).value = '';
+    toggleType(i);
+    delete autoNext[i];
+  }
+
   function sendRecord() {
     var items = [];
     for (var i = 0; i < TYPES.length; i++) {
@@ -158,6 +177,9 @@
       items.push({ type: TYPES[i], taken: taken, next: next });
     }
     if (!items.length) return showMsg('recMsg', false, '更新した種類にチェックを入れてください');
+    var past = items.filter(function (it) { return daysLeft(it.next) < 0; });
+    if (past.length && !confirm(past.map(function (it) { return it.type + '（' + slashDate(it.next) + '）'; }).join('、') + '\n次回期限が過ぎた日付になっています。このまま送信しますか？')) return;
+    var name = sel.value;   // 送信中に名前を変えられても、押したときの人で記録する
     var note = document.getElementById('memo').value;
     var btn = document.getElementById('sendBtn');
     btn.disabled = true; btn.textContent = '送信中…';
@@ -165,23 +187,16 @@
     // 1件ずつ順番に送る
     items.reduce(function (p, it) {
       return p.then(function () {
-        return apiPost({ action: 'record', name: sel.value, type: it.type, taken: it.taken, next: it.next, note: note })
-          .then(function () { done.push(it.type); });
+        return apiPost({ action: 'record', name: name, type: it.type, taken: it.taken, next: it.next, note: note })
+          .then(function () { done.push(it.type); clearType(it.type); });
       });
     }, Promise.resolve()).then(function () {
-      showMsg('recMsg', true, '✓ 送信しました（' + done.join('・') + '）');
-      for (var i = 0; i < TYPES.length; i++) {
-        document.getElementById('ck' + i).checked = false;
-        document.getElementById('tk' + i).value = '';
-        document.getElementById('nx' + i).value = '';
-        toggleType(i);
-        delete autoNext[i];
-      }
+      showMsg('recMsg', true, '✓ ' + name + 'さんの分を送信しました（' + done.join('・') + '）');
       document.getElementById('memo').value = '';
       loadMine();
     }).catch(function (err) {
       var head = done.length ? done.join('・') + 'は送信済み。' : '';
-      showMsg('recMsg', false, head + '送信できませんでした：' + err.message);
+      showMsg('recMsg', false, head + '残りは送信できませんでした。もう一度「送信」を押してください（' + err.message + '）');
       loadMine();
     }).then(function () { btn.disabled = false; btn.textContent = '送信'; });
   }

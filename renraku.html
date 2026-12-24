@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
 <title>甲板部連絡帳</title>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -235,13 +236,17 @@
   });
 
   // 日付のデフォルトを今日に
-  (function() {
+  function todayStr() {
     var now = new Date();
-    var y = now.getFullYear();
-    var m = ('0' + (now.getMonth()+1)).slice(-2);
-    var d = ('0' + now.getDate()).slice(-2);
-    document.getElementById('dateInput').value = y + '-' + m + '-' + d;
-  })();
+    return now.getFullYear() + '-' + ('0' + (now.getMonth()+1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
+  }
+  var autoDate = todayStr();
+  document.getElementById('dateInput').value = autoDate;
+  // 前の日から開きっぱなしのとき、日付を今日に直す（自分で変えた日付はそのまま）
+  document.addEventListener('visibilitychange', function() {
+    var el = document.getElementById('dateInput');
+    if (!document.hidden && el.value === autoDate) { autoDate = todayStr(); el.value = autoDate; }
+  });
 
   // 前回の船名を復元
   try {
@@ -266,6 +271,7 @@
     if (!selectedShip) { showMsg('error', '船名を選択してください'); return; }
     if (!name) { showMsg('error', '記入者名を選択してください'); return; }
     if (!content) { showMsg('error', '作業内容を入力してください'); return; }
+    if (!document.getElementById('dateInput').value) { showMsg('error', '日付を選択してください'); return; }
 
     // 送信中
     btn.disabled = true;
@@ -284,17 +290,19 @@
       .catch(function(err) {
         btn.disabled = false;
         btn.textContent = '送信する';
-        showMsg('error', '送信に失敗しました。もう一度お試しください。');
+        showMsg('error', '送信できませんでした。入力した内容は残っています。電波を確認して、もう一度押してください。');
       });
   }
 
+  var msgTimer = null;
   function showMsg(type, text) {
+    clearTimeout(msgTimer);   // 前の「送信しました」の消去で、新しいメッセージが消えないように
     var el = document.getElementById('msg');
     el.className = 'msg ' + type;
     el.textContent = text;
     el.style.display = 'block';
     if (type === 'success') {
-      setTimeout(function() { el.style.display = 'none'; }, 4000);
+      msgTimer = setTimeout(function() { el.style.display = 'none'; }, 8000);
     }
   }
 </script>

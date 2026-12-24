@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
 <title>甲板部連絡帳 記録一覧</title>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -134,7 +135,7 @@
     align-items: center;
     margin-bottom: 6px;
   }
-  .record-date { font-size: 12px; color: #6b7280; }
+  .record-date { font-size: 13px; color: #4b5563; }
   .record-name {
     font-size: 12px;
     font-weight: 700;
@@ -150,7 +151,7 @@
     margin-top: 6px;
   }
   .record-content {
-    font-size: 14px;
+    font-size: 16px;
     line-height: 1.6;
     white-space: pre-wrap;
     word-break: break-word;
@@ -534,6 +535,9 @@
       btn.onclick = function() {
         listShip = name;
         listLimit = 30;
+        listRecords = [];
+        document.getElementById('recordList').innerHTML = '<div class="empty">読み込み中...</div>';
+        document.getElementById('loadMore').style.display = 'none';
         tabsEl.querySelectorAll('.tab').forEach(function(t) { t.classList.remove('active'); });
         btn.classList.add('active');
         loadListData();
@@ -553,24 +557,36 @@
     loadListData();
     loadMonths();
     refreshTimer = setInterval(function() {
-      if (currentPage === 'list') loadListData();
+      if (currentPage === 'list' && !document.hidden) loadListData();
     }, 30000);
+    document.addEventListener('visibilitychange', function() {
+      if (currentPage === 'list' && !document.hidden) loadListData();
+    });
   }
 
   function loadListData() {
-    rGet({ action: 'records', ship: listShip, limit: 0 })
+    var ship = listShip;   // 読み込み中に船を切り替えたら、前の船の分は出さない
+    rGet({ action: 'records', ship: ship, limit: 0 })
       .then(function(res) {
+        if (ship !== listShip) return;
         var records = res.records;
         listRecords = records;
         renderListRecords();
         document.getElementById('updateTime').textContent =
           new Date().toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+        document.getElementById('updateTime').style.color = '';
       })
-      .catch(function() {});
+      .catch(function() {
+        if (ship !== listShip) return;
+        var t = document.getElementById('updateTime');
+        t.textContent = '⚠ 更新できていません'; t.style.color = '#b91c1c';
+        if (!listRecords.length) document.getElementById('recordList').innerHTML = '<div class="empty">読み込めませんでした。電波を確認してください</div>';
+      });
 
     // 点検予定
-    rGet({ action: 'tenken', ship: listShip })
+    rGet({ action: 'tenken', ship: ship })
       .then(function(res) {
+        if (ship !== listShip) return;
         var items = res.items;
         var alertEl = document.getElementById('tenkenAlert');
         if (items && items.length > 0) {
@@ -585,13 +601,13 @@
               if (commonItems[item] >= 6) common.push(item);
             }
             if (common.length > 0) {
-              alertEl.innerHTML = '<strong>今月の点検予定（全船共通）</strong>：' + common.join('、');
+              alertEl.innerHTML = '<strong>今月の点検予定（全船共通）</strong>：' + escHtml(common.join('、'));
             } else {
               alertEl.innerHTML = '<strong>今月の点検予定あり</strong>';
             }
           } else {
             var itemNames = items.map(function(it) { return it.item; });
-            alertEl.innerHTML = '<strong>今月の点検予定</strong>：' + itemNames.join('、');
+            alertEl.innerHTML = '<strong>今月の点検予定</strong>：' + escHtml(itemNames.join('、'));
           }
           alertEl.classList.add('show');
         } else {
@@ -724,13 +740,16 @@
     });
   }
 
+  var dateSearched = '';
   function searchByDate() {
     var dateVal = document.getElementById('dateInput').value;
     if (!dateVal) return;
     var listEl = document.getElementById('dateRecordList');
     listEl.innerHTML = '<div class="empty">検索中...</div>';
+    dateSearched = dateVal;
     rGet({ action: 'byDate', date: dateVal })
       .then(function(res) {
+        if (dateVal !== dateSearched) return;
         dateRecords = res.records || [];
         renderDateRecords();
       })
@@ -824,14 +843,29 @@
 
   // ===== 記録削除 =====
   function delRecord(rowIndex) {
-    if (!confirm('この記録を削除しますか？')) return;
-    rPost({ action: 'deleteRow', row: rowIndex })
+    var onList = currentPage === 'list';
+    var same = function(a, b) { return a.timestamp === b.timestamp && a.name === b.name && a.ship === b.ship && a.content === b.content; };
+    var target = (onList ? listRecords : dateRecords).filter(function(r) { return r.rowIndex === rowIndex; })[0];
+    if (!target) return;
+    if (!confirm('この記録を削除しますか？\n\n' + target.timestamp + '　' + target.ship + '　' + target.name + '\n' + String(target.content).slice(0, 60))) return;
+    // 記録は行番号で消すので、消す直前に読み直して「今その記録がある行」を確かめる
+    // （ほかの人が先に消していると行がずれ、別の記録を消してしまうため）
+    rGet(onList ? { action: 'records', ship: '全船', limit: 0 } : { action: 'byDate', date: dateSearched })
+      .then(function(res) {
+        var now = (res.records || []).filter(function(r) { return same(r, target); });
+        if (!now.length) throw new Error('この記録は、もう削除されているか変わっています。一覧を読み込み直します');
+        var hit = now.filter(function(r) { return r.rowIndex === rowIndex; })[0] || now[0];
+        return rPost({ action: 'deleteRow', row: hit.rowIndex });
+      })
       .then(function() {
         // 再読み込み
         if (currentPage === 'list') loadListData();
         else if (currentPage === 'date') searchByDate();
       })
-      .catch(function(err) { alert(err && err.message ? err.message : '削除に失敗しました'); });
+      .catch(function(err) {
+        alert(err && err.message ? err.message : '削除に失敗しました');
+        if (currentPage === 'list') loadListData(); else if (currentPage === 'date') searchByDate();
+      });
   }
 
   // ===== 初期化 =====

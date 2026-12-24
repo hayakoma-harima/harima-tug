@@ -1097,18 +1097,20 @@ function drawTideGraph(pts, events) {
   var used = [];
   events.forEach(function(e) {
     if (e.t < t0 || e.t > t1) return;
-    var x = X(e.t), y = Y(e.v), color = e.type === '満潮' ? '#1565c0' : '#e65100', w = 62, h = 27;
+    var x = X(e.t), y = Y(e.v), color = e.type === '満潮' ? '#1565c0' : '#e65100', label = hm(e.t) + ' ' + Math.round(e.v) + 'cm', h = 27;
+    ctx.font = '10px sans-serif';
+    var w = ctx.measureText(label).width + 8; // 白い下地を文字の幅に合わせる
     ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
-    var lx = Math.min(Math.max(x, pad.left + w / 2), W - w / 2 - 2);
+    var lx = Math.min(Math.max(x, pad.left + w / 2 + 3), W - w / 2 - 2);
     // 上・下・さらに上の順に、ほかの文字と重ならない場所をさがす
     var ty = [y - 38, y + 9, y - 66, y + 37].filter(function(v) {
-      return v >= 0 && v + h <= H - pad.bottom + 2 && !used.some(function(u) { return Math.abs(u.x - lx) < w && Math.abs(u.y - v) < h; });
+      return v >= 0 && v + h <= H - pad.bottom + 2 && !used.some(function(u) { return Math.abs(u.x - lx) < (u.w + w) / 2 && Math.abs(u.y - v) < h; });
     })[0];
     if (ty === undefined) return; // 置く場所がないときは点だけ（時刻は下の一覧に出る）
-    used.push({ x: lx, y: ty });
+    used.push({ x: lx, y: ty, w: w });
     ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(lx - w / 2, ty, w, h);
     ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(e.type, lx, ty + 11);
-    ctx.font = '10px sans-serif'; ctx.fillText(hm(e.t) + ' ' + Math.round(e.v) + 'cm', lx, ty + 23);
+    ctx.font = '10px sans-serif'; ctx.fillText(label, lx, ty + 23);
   });
 }
 
