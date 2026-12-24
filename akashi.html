@@ -226,9 +226,8 @@
     line-height: 1.6;
   }
   .ship-route { color: #1a1d23; font-weight: 700; }
-  .ship-route.bisan { display: flex; align-items: flex-start; gap: 8px; flex-basis: 100%; }
-  .point { display: flex; flex-direction: column; min-width: 0; }
-  .berth-name { font-size: 14px; font-weight: 600; color: #374151; line-height: 1.4; }
+  .ship-route.bisan { flex-basis: 100%; }
+  .berth-name { display: block; font-size: 14px; font-weight: 600; color: #374151; line-height: 1.4; }
 
   /* ===== 空・読み込み ===== */
   .empty, .loading {
@@ -419,10 +418,11 @@ function berthName(code) {
   return (m && BERTH_NAMES[m[1]]) || '';
 }
 
-function pointHtml(code) {
-  var name = berthName(code);
-  return '<span class="point"><span>' + escHtml(code) + '</span>' +
-    (name ? '<span class="berth-name">(' + escHtml(name) + ')</span>' : '') + '</span>';
+// 「記号 → 記号」の下に、岸壁名を()で出す（両方にあれば、下も → でつなぐ）
+function bisanRouteHtml(from, to) {
+  var names = [berthName(from), berthName(to)].filter(Boolean).map(function(n) { return '(' + escHtml(n) + ')'; });
+  return escHtml(from) + ' → ' + escHtml(to) +
+    (names.length ? '<span class="berth-name">' + names.join(' → ') + '</span>' : '');
 }
 
 var currentSource = 'osaka';
@@ -637,7 +637,7 @@ function renderShips() {
       if (s.length) html += '<span>' + escHtml(s.length) + 'm</span>';
       if (s.tonnage) html += '<span>' + escHtml(s.tonnage) + 'GT</span>';
       if (currentSource === 'bisan') {
-        html += '<span class="ship-route bisan">' + pointHtml(s.origin) + '<span>→</span>' + pointHtml(s.destination) + '</span>';
+        html += '<span class="ship-route bisan">' + bisanRouteHtml(s.origin, s.destination) + '</span>';
       } else {
         html += '<span class="ship-route">' + escHtml(s.origin) + ' → ' + escHtml(s.destination) + '</span>';
       }
