@@ -10,6 +10,14 @@
 <meta name="apple-mobile-web-app-title" content="播磨タグ">
 <meta name="theme-color" content="#0c447c">
 <link rel="stylesheet" href="style.css">
+<style>
+  .label { display:flex; align-items:center; gap:10px; margin:22px 2px 10px; font-size:19px; font-weight:bold; color:#0b2545; }
+  .label::before { content:""; width:5px; height:22px; border-radius:3px; background:#c9a24b; }
+  .card .ic { width:46px; height:46px; flex:0 0 46px; border-radius:50%; display:flex; align-items:center; justify-content:center; box-sizing:border-box;
+    background:radial-gradient(circle at 35% 30%, #1d4a7d 0%, #0b2545 55%, #051226 100%);
+    border:3px solid #c9a24b; box-shadow:0 0 0 1.5px #7a5c1c, 0 4px 8px rgba(0,0,0,.28), inset 0 0 0 1.5px #f2d98c; }
+  .card .ic svg { width:22px; height:22px; color:#f5dc94; filter:drop-shadow(0 2px 1.5px rgba(0,0,0,.6)); }
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -26,12 +34,14 @@
 <script src="config.js"></script>
 <script>
   var ICONS = {
-    '確認': ['c-green',  '<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>'],
-    '入力': ['c-purple', '<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3"/><path d="M13.5 6.5l3 3"/>'],
-    '閲覧': ['c-purple', '<path d="M3 19a9 9 0 0 1 9 0 9 9 0 0 1 9 0V6a9 9 0 0 0-9 0 9 9 0 0 0-9 0z"/><path d="M12 6v13"/>'],
-    '記入': ['c-amber',  '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'],
-    '一覧': ['c-amber',  '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>'],
-    '_':    ['c-blue',   '<path d="M10 14a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-.5.5"/><path d="M14 10a3.5 3.5 0 0 0-5 0l-4 4a3.5 3.5 0 0 0 5 5l.5-.5"/>']
+    '確認': '<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>',
+    '入力': '<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3"/><path d="M13.5 6.5l3 3"/>',
+    '閲覧': '<path d="M3 19a9 9 0 0 1 9 0 9 9 0 0 1 9 0V6a9 9 0 0 0-9 0 9 9 0 0 0-9 0z"/><path d="M12 6v13"/>',
+    '記入': '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 8h10M7 11h5"/><circle cx="16" cy="16.5" r="2.5"/><path d="M14.8 18.7L14 22l2-1 2 1-.8-3.3"/>',
+    '一覧': '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+    '船':   '<path d="M3 16l2.2 4h13.6L21 16H3z"/><path d="M6 16v-4h12v4"/><path d="M9 12V8h6v4"/><path d="M12 8V4"/>',
+    '気象': '<path d="M3 8c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/><path d="M3 13c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/><path d="M3 18c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/>',
+    '_':    '<path d="M10 14a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-.5.5"/><path d="M14 10a3.5 3.5 0 0 0-5 0l-4 4a3.5 3.5 0 0 0 5 5l.5-.5"/>'
   };
 
   function render(links) {
@@ -45,9 +55,9 @@
     groups.forEach(function (g) {
       html += '<div class="label">' + esc(g) + '</div>';
       byGroup[g].forEach(function (l) {
-        var ic = ICONS[l.icon] || ICONS['_'];
+        var ic = ICONS[String(l.icon || '').trim()] || ICONS['_'];
         html += '<a class="card" href="' + esc(l.url) + '">' +
-          '<div class="ic ' + ic[0] + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ic[1] + '</svg></div>' +
+          '<div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ic + '</svg></div>' +
           '<div><div class="t">' + esc(l.title) + '</div>' + (l.desc ? '<div class="d">' + esc(l.desc) + '</div>' : '') + '</div>' +
           '<div class="chev">›</div></a>';
       });
